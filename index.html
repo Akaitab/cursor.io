@@ -329,7 +329,7 @@
     function setState(next) {
       state = next;
       pendingDelta = [0, 0];
-      if (next !== STATE.PLAY && document.pointerLockElement === canvas) {
+      if ((next === STATE.MENU || next === STATE.WIN) && document.pointerLockElement === canvas) {
         try { document.exitPointerLock(); } catch (e) {}
       }
       if (next !== STATE.PLAY) {
@@ -543,7 +543,9 @@
         }
       } else if (state === STATE.COMPLETE) {
         if (e.key === " " || e.key === "Enter") {
-          e.preventDefault(); nextLevel();
+          e.preventDefault();
+          nextLevel();
+          if (document.pointerLockElement !== canvas) requestLock();
         }
       } else if (state === STATE.WIN) {
         if (e.key === " " || e.key === "Enter") {
