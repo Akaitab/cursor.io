@@ -19,16 +19,18 @@
       user-select: none;
     }
     .app-wrap {
-      width: 100%;
-      max-width: 980px;
-      height: 100%;
-      max-height: 100vh;
+      width: 100vw;
+      height: 100vh;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       padding: 8px 12px;
       gap: 8px;
+    }
+    :fullscreen .app-wrap, :-webkit-full-screen .app-wrap {
+      padding: 4px;
+      gap: 4px;
     }
     .stage-box {
       position: relative;
@@ -109,6 +111,7 @@
         <button id="btnMenu" type="button">Menu (ESC)</button>
         <button id="btnRestart" type="button">Restart (R)</button>
         <button id="btnSound" type="button">Sound: On</button>
+        <button id="btnFullscreen" type="button">Fullscreen (F)</button>
       </div>
       <div class="dpad" aria-label="Orb jump controls">
         <span class="status-note">Jump:</span>
@@ -457,6 +460,9 @@
         for (const btn of menuButtons) {
           if (pt[0] >= btn.x && pt[0] <= btn.x + btn.w && pt[1] >= btn.y && pt[1] <= btn.y + btn.h) {
             playTone(520, 0.07, "sine", 0.06);
+            if (e.pointerType === "mouse" && canvas.requestPointerLock) {
+              try { canvas.requestPointerLock(); } catch (err) {}
+            }
             startLevel(btn.index);
             return;
           }
@@ -468,6 +474,9 @@
         clickButton();
       } else if (state === STATE.COMPLETE) {
         if (performance.now() - completeAt > 350) {
+          if (e.pointerType === "mouse" && canvas.requestPointerLock) {
+            try { canvas.requestPointerLock(); } catch (err) {}
+          }
           nextLevel();
         }
       } else if (state === STATE.WIN) {
@@ -502,6 +511,10 @@
         setState(STATE.MENU);
         return;
       }
+      if (e.key === "f" || e.key === "F") {
+        toggleFullscreen();
+        return;
+      }
       if (state === STATE.PLAY) {
         if (e.key === "r" || e.key === "R") {
           resetLevel();
@@ -533,6 +546,18 @@
     btnSound.addEventListener("click", () => {
       soundOn = !soundOn;
       btnSound.textContent = soundOn ? "Sound: On" : "Sound: Off";
+    });
+    const btnFullscreen = document.getElementById("btnFullscreen");
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.().catch(() => {});
+      } else {
+        document.exitFullscreen?.().catch(() => {});
+      }
+    }
+    btnFullscreen.addEventListener("click", toggleFullscreen);
+    document.addEventListener("fullscreenchange", () => {
+      btnFullscreen.textContent = document.fullscreenElement ? "Exit Fullscreen (F)" : "Fullscreen (F)";
     });
     document.getElementById("btnLeft").addEventListener("click", () => jump([-1, 0]));
     document.getElementById("btnUp").addEventListener("click", () => jump([0, -1]));
@@ -770,9 +795,10 @@
       ctx.textAlign = "right";
       ctx.fillStyle = holding ? BLUE : GREY;
       ctx.font = "15px sans-serif";
+      const lockHint = document.pointerLockElement === canvas ? "" : "Click canvas to lock cursor   ";
       const keysText = holding
         ? "Blue glow: press an arrow key to jump   ESC menu   R restart"
-        : "ESC menu   R restart";
+        : lockHint + "ESC menu   R restart";
       ctx.fillText(keysText, PLAY.right, 92);
 
       if (flash > 0) {
