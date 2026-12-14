@@ -304,7 +304,24 @@
     let pendingDelta = [0, 0];
     let lastClient = null;
     let lockUntil = 0;
+    let pointerLockBlocked = false;
     let flash = 0;
+
+    function requestLock() {
+      if (pointerLockBlocked || !canvas.requestPointerLock) return;
+      try {
+        const res = canvas.requestPointerLock();
+        if (res && typeof res.catch === "function") {
+          res.catch(() => { pointerLockBlocked = true; });
+        }
+      } catch (err) {
+        pointerLockBlocked = true;
+      }
+    }
+
+    document.addEventListener("pointerlockerror", () => {
+      pointerLockBlocked = true;
+    });
     let deaths = 0;
     let completeAt = 0;
     let elapsed = 0;
@@ -451,7 +468,7 @@
       ];
     }
 
-    canvas.addEventListener("pointerdown", (e) => {
+    canvas.addEventListener("click", (e) => {
       ensureAudio();
       const pt = canvasCoords(e.clientX, e.clientY);
       lastClient = [e.clientX, e.clientY];
@@ -460,24 +477,21 @@
         for (const btn of menuButtons) {
           if (pt[0] >= btn.x && pt[0] <= btn.x + btn.w && pt[1] >= btn.y && pt[1] <= btn.y + btn.h) {
             playTone(520, 0.07, "sine", 0.06);
-            if (e.pointerType === "mouse" && canvas.requestPointerLock) {
-              try { canvas.requestPointerLock(); } catch (err) {}
-            }
             startLevel(btn.index);
+            requestLock();
             return;
           }
         }
       } else if (state === STATE.PLAY) {
-        if (e.pointerType === "mouse" && document.pointerLockElement !== canvas && canvas.requestPointerLock) {
-          try { canvas.requestPointerLock(); } catch (err) {}
+        if (document.pointerLockElement !== canvas && !pointerLockBlocked) {
+          requestLock();
+          return;
         }
         clickButton();
       } else if (state === STATE.COMPLETE) {
         if (performance.now() - completeAt > 350) {
-          if (e.pointerType === "mouse" && canvas.requestPointerLock) {
-            try { canvas.requestPointerLock(); } catch (err) {}
-          }
           nextLevel();
+          requestLock();
         }
       } else if (state === STATE.WIN) {
         setState(STATE.MENU);
@@ -805,6 +819,19 @@
         ctx.fillStyle = `rgba(222, 58, 58, ${0.28 * (flash / 0.35)})`;
         ctx.fillRect(0, 0, WIDTH, HEIGHT);
       }
+      if (state === STATE.PLAY && !pointerLockBlocked && document.pointerLockElement !== canvas) {
+        ctx.fillStyle = "rgba(24, 24, 28, 0.45)";
+        ctx.fillRect(0, 0, WIDTH, HEIGHT);
+        drawRoundRect(WIDTH / 2 - 210, HEIGHT / 2 - 55, 420, 110, 14, WHITE, BLACK, 3);
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = BLACK;
+        ctx.font = "700 24px sans-serif";
+        ctx.fillText("Click anywhere to lock cursor", WIDTH / 2, HEIGHT / 2 - 14);
+        ctx.fillStyle = GREY;
+        ctx.font = "15px sans-serif";
+        ctx.fillText("Locks your mouse inside the game so it never desyncs", WIDTH / 2, HEIGHT / 2 + 20);
+      }
     }
 
     function drawComplete() {
@@ -858,10 +885,12 @@
         walls = activeWalls();
         liveHazards = hazardsNow(nowMs);
 
-        const dx = pendingDelta[0], dy = pendingDelta[1];
+        const unlocked = !pointerLockBlocked && document.pointerLockElement !== canvas;
+        const dx = unlocked ? 0 : pendingDelta[0];
+        const dy = unlocked ? 0 : pendingDelta[1];
         pendingDelta = [0, 0];
 
-        if (nowMs >= lockUntil) {
+        if (!unlocked && nowMs >= lockUntil) {
           if (liveHazards.some(h => hitsSegment(pos[0], pos[1], h, TIP_R + HAZARD_W / 2))) {
             die();
           } else {
