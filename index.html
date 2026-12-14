@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cursor Maze</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      background: #18181c;
+      color: #f2efe8;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      user-select: none;
+    }
+    .app-wrap {
+      width: 100%;
+      max-width: 980px;
+      height: 100%;
+      max-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 12px;
+      gap: 8px;
+    }
+    .stage-box {
+      position: relative;
+      width: 100%;
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    canvas {
+      max-width: 100%;
+      max-height: 100%;
+      aspect-ratio: 960 / 720;
+      background: #f2efe8;
+      border-radius: 12px;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+      cursor: none;
+      touch-action: none;
+      display: block;
+    }
+    .toolbar {
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 10px;
+      background: #232329;
+      border-radius: 10px;
+      font-size: 13px;
+    }
+    .btn-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    button {
+      background: #32323b;
+      color: #f2efe8;
+      border: 1px solid #474754;
+      border-radius: 7px;
+      padding: 6px 11px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.12s, transform 0.08s;
+    }
+    button:hover { background: #41414d; }
+    button:active { transform: scale(0.96); }
+    button.accent { background: #3474d6; border-color: #4b89ea; }
+    button.accent:hover { background: #2b65be; }
+    .dpad {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .dpad button {
+      padding: 5px 10px;
+      font-size: 14px;
+      min-width: 32px;
+    }
+    .status-note {
+      color: #b4b4c0;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-wrap">
+    <div class="stage-box">
+      <canvas id="gameCanvas" width="960" height="720"></canvas>
+    </div>
+    <div class="toolbar">
+      <div class="btn-group">
+        <button id="btnMenu" type="button">Menu (ESC)</button>
+        <button id="btnRestart" type="button">Restart (R)</button>
+        <button id="btnSound" type="button">Sound: On</button>
+      </div>
+      <div class="dpad" aria-label="Orb jump controls">
+        <span class="status-note">Jump:</span>
+        <button id="btnLeft" type="button" title="Jump Left">←</button>
+        <button id="btnUp" type="button" title="Jump Up">↑</button>
+        <button id="btnDown" type="button" title="Jump Down">↓</button>
+        <button id="btnRight" type="button" title="Jump Right">→</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    const WIDTH = 960;
+    const HEIGHT = 720;
+    const PLAY = { left: 70, top: 150, right: 890, bottom: 650, width: 820, height: 500 };
+
+    const WALL_W = 10;
+    const HAZARD_W = 10;
+    const DOOR_W = 10;
+    const TIP_R = 7;
+    const GOAL_R = 24;
+    const BUTTON_SIZE = 44;
+    const BUTTON_REACH = 26;
+    const ORB_R = 14;
+    const TELEPORT_DIST = 50;
+    const TIP_DY = 3;
+
+    const BG = "#f2efe8";
+    const WHITE = "#ffffff";
+    const BLACK = "#121216";
+    const RED = "#de3a3a";
+    const RED_SOFT = "#f6a0a0";
+    const GREEN = "#2ea85c";
+    const GREEN_SOFT = "#b0e2c2";
+    const AMBER = "#e9a624";
+    const AMBER_SOFT = "#fad694";
+    const GREY = "#787880";
+    const DOOR_GREY = "#464650";
+    const BLUE = "#3474d6";
+    const BLUE_SOFT = "#a8ccfa";
+
+    const ARROW = [
+      [0, 0], [0, 17], [4.3, 13.2], [6.9, 19.6],
+      [9.8, 18.3], [7.2, 12.1], [12.2, 12.1]
+    ];
+
+    const LEVELS = [{"name": "Level 1", "menu": "Around the wall", "hint": "Go around the wall.", "start": [120, 600], "goal": [830, 200], "walls": [[[480, 650], [480, 400]]], "hazards": [], "doors": [], "buttons": [], "orbs": [], "blinkers": []}, {"name": "Level 2", "menu": "Find the gap", "hint": "Take the gap between the shelves.", "start": [120, 600], "goal": [830, 200], "walls": [[[70, 440], [700, 440]], [[890, 290], [300, 290]]], "hazards": [], "doors": [], "buttons": [], "orbs": [], "blinkers": []}, {"name": "Level 3", "menu": "Watch the red bar", "hint": "Red means reset. Slide past it.", "start": [120, 600], "goal": [830, 200], "walls": [[[480, 650], [480, 450]], [[480, 300], [480, 150]]], "hazards": [[[350, 375], [430, 375]]], "doors": [], "buttons": [], "orbs": [], "blinkers": []}, {"name": "Level 4", "menu": "Two red bars", "hint": "Two red bars. Find the safe way.", "start": [120, 600], "goal": [830, 200], "walls": [[[300, 650], [300, 330]], [[620, 150], [620, 470]]], "hazards": [[[150, 300], [320, 300]], [[700, 600], [700, 380]]], "doors": [], "buttons": [], "orbs": [], "blinkers": []}, {"name": "Level 5", "menu": "Three red bars", "hint": "Three red bars. Take your time.", "start": [120, 600], "goal": [830, 200], "walls": [[[70, 500], [760, 500]], [[200, 300], [890, 300]]], "hazards": [[[700, 400], [880, 400]], [[140, 380], [140, 500]], [[300, 225], [600, 225]]], "doors": [], "buttons": [], "orbs": [], "blinkers": []}, {"name": "Level 6", "menu": "Under the shelf", "hint": "Tight turns and red bars guarding the gaps.", "start": [120, 600], "goal": [830, 200], "walls": [[[70, 470], [680, 470]], [[260, 320], [890, 320]], [[360, 470], [360, 580]]], "hazards": [[[760, 520], [760, 360]], [[160, 250], [160, 410]], [[520, 395], [640, 395]]], "doors": [], "buttons": [], "orbs": [], "blinkers": []}, {"name": "Level 7", "menu": "Around and down", "hint": "Three shelves with red bars in the lanes.", "start": [120, 200], "goal": [830, 600], "walls": [[[70, 290], [690, 290]], [[250, 420], [890, 420]], [[70, 540], [690, 540]]], "hazards": [[[460, 355], [640, 355]], [[140, 340], [140, 490]], [[340, 480], [520, 480]], [[780, 460], [780, 600]]], "doors": [], "buttons": [], "orbs": [], "blinkers": []}, {"name": "Level 8", "menu": "Zig and zag", "hint": "Four tight alleys with red bars inside.", "start": [120, 600], "goal": [830, 200], "walls": [[[240, 650], [240, 280]], [[430, 150], [430, 520]], [[620, 650], [620, 280]], [[770, 150], [770, 520]]], "hazards": [[[100, 430], [190, 430]], [[290, 340], [380, 340]], [[480, 430], [570, 430]], [[670, 320], [730, 320]]], "doors": [], "buttons": [], "orbs": [], "blinkers": []}, {"name": "Level 9", "menu": "Down the alleys", "hint": "Narrow passes between walls and red bars.", "start": [120, 200], "goal": [830, 600], "walls": [[[250, 150], [250, 510]], [[450, 650], [450, 280]], [[650, 150], [650, 510]], [[760, 340], [890, 340]]], "hazards": [[[100, 330], [200, 330]], [[310, 430], [400, 430]], [[310, 230], [400, 230]], [[510, 360], [600, 360]], [[700, 460], [820, 460]]], "doors": [], "buttons": [], "orbs": [], "blinkers": []}, {"name": "Level 10", "menu": "Thread the needle", "hint": "Crawl through the long, razor-thin red tunnel.", "start": [100, 600], "goal": [860, 190], "walls": [[[70, 385], [130, 385]], [[830, 415], [890, 415]]], "hazards": [[[130, 385], [830, 385]], [[130, 415], [830, 415]]], "doors": [], "buttons": [], "orbs": [], "blinkers": []}, {"name": "Level 11", "menu": "First door", "hint": "Click the amber block. A door opens.", "start": [120, 600], "goal": [830, 200], "walls": [[[70, 400], [430, 400]], [[550, 400], [890, 400]]], "hazards": [], "doors": [[[430, 400], [550, 400]]], "buttons": [{"pos": [480, 540], "clicks": 4, "door": 0, "time": 3.0}], "orbs": [], "blinkers": []}, {"name": "Level 12", "menu": "Run for it", "hint": "The door is far away. Fast feet.", "start": [120, 600], "goal": [830, 200], "walls": [[[70, 380], [400, 380]], [[500, 380], [890, 380]]], "hazards": [], "doors": [[[400, 380], [500, 380]]], "buttons": [{"pos": [150, 480], "clicks": 3, "door": 0, "time": 2.0}], "orbs": [], "blinkers": []}, {"name": "Level 13", "menu": "Two doors", "hint": "Two doors, two blocks.", "start": [120, 600], "goal": [830, 200], "walls": [[[70, 450], [400, 450]], [[560, 450], [890, 450]], [[70, 280], [560, 280]], [[700, 280], [890, 280]]], "hazards": [], "doors": [[[400, 450], [560, 450]], [[560, 280], [700, 280]]], "buttons": [{"pos": [150, 550], "clicks": 5, "door": 0, "time": 3.0}, {"pos": [150, 350], "clicks": 5, "door": 1, "time": 3.0}], "orbs": [], "blinkers": []}, {"name": "Level 14", "menu": "Red pocket", "hint": "The block sits in a red pocket.", "start": [120, 600], "goal": [830, 200], "walls": [[[70, 380], [400, 380]], [[540, 380], [890, 380]]], "hazards": [[[240, 600], [240, 480]], [[360, 600], [360, 480]]], "doors": [[[400, 380], [540, 380]]], "buttons": [{"pos": [300, 540], "clicks": 5, "door": 0, "time": 2.5}], "orbs": [], "blinkers": []}, {"name": "Level 15", "menu": "Ten clicks", "hint": "Ten clicks, then a short door and a red slit.", "start": [120, 200], "goal": [830, 600], "walls": [[[70, 380], [440, 380]], [[560, 380], [890, 380]]], "hazards": [[[70, 485.0], [648.0, 485.0]], [[712.0, 485.0], [890, 485.0]], [[70, 495.0], [648.0, 495.0]], [[712.0, 495.0], [890, 495.0]], [[70, 505.0], [648.0, 505.0]], [[712.0, 505.0], [890, 505.0]], [[70, 515.0], [648.0, 515.0]], [[712.0, 515.0], [890, 515.0]], [[70, 525.0], [648.0, 525.0]], [[712.0, 525.0], [890, 525.0]], [[70, 535.0], [648.0, 535.0]], [[712.0, 535.0], [890, 535.0]]], "doors": [[[440, 380], [560, 380]]], "buttons": [{"pos": [150, 300], "clicks": 10, "door": 0, "time": 2.0}], "orbs": [], "blinkers": []}, {"name": "Level 16", "menu": "Doors in a row", "hint": "Two doors, then a red block with one line.", "start": [120, 600], "goal": [830, 200], "walls": [[[70, 470], [320, 470]], [[440, 470], [890, 470]], [[70, 330], [560, 330]], [[680, 330], [890, 330]]], "hazards": [[[70, 220.0], [732.0, 220.0]], [[788.0, 220.0], [890, 220.0]], [[70, 230.0], [732.0, 230.0]], [[788.0, 230.0], [890, 230.0]], [[70, 240.0], [732.0, 240.0]], [[788.0, 240.0], [890, 240.0]], [[70, 250.0], [732.0, 250.0]], [[788.0, 250.0], [890, 250.0]], [[70, 260.0], [732.0, 260.0]], [[788.0, 260.0], [890, 260.0]], [[70, 270.0], [732.0, 270.0]], [[788.0, 270.0], [890, 270.0]]], "doors": [[[320, 470], [440, 470]], [[560, 330], [680, 330]]], "buttons": [{"pos": [150, 550], "clicks": 4, "door": 0, "time": 2.5}, {"pos": [200, 410], "clicks": 6, "door": 1, "time": 2.0}], "orbs": [], "blinkers": []}, {"name": "Level 17", "menu": "Quick dash", "hint": "Two seconds for the door. Two red slits.", "start": [120, 600], "goal": [830, 200], "walls": [[[70, 470], [300, 470]], [[420, 470], [890, 470]]], "hazards": [[[70, 355.0], [230.0, 355.0]], [[290.0, 355.0], [890, 355.0]], [[70, 365.0], [230.0, 365.0]], [[290.0, 365.0], [890, 365.0]], [[70, 375.0], [230.0, 375.0]], [[290.0, 375.0], [890, 375.0]], [[70, 385.0], [230.0, 385.0]], [[290.0, 385.0], [890, 385.0]], [[70, 395.0], [230.0, 395.0]], [[290.0, 395.0], [890, 395.0]], [[70, 405.0], [230.0, 405.0]], [[290.0, 405.0], [890, 405.0]], [[70, 245.0], [712.0, 245.0]], [[768.0, 245.0], [890, 245.0]], [[70, 255.0], [712.0, 255.0]], [[768.0, 255.0], [890, 255.0]], [[70, 265.0], [712.0, 265.0]], [[768.0, 265.0], [890, 265.0]], [[70, 275.0], [712.0, 275.0]], [[768.0, 275.0], [890, 275.0]], [[70, 285.0], [712.0, 285.0]], [[768.0, 285.0], [890, 285.0]], [[70, 295.0], [712.0, 295.0]], [[768.0, 295.0], [890, 295.0]]], "doors": [[[300, 470], [420, 470]]], "buttons": [{"pos": [150, 560], "clicks": 5, "door": 0, "time": 2.0}], "orbs": [], "blinkers": []}, {"name": "Level 18", "menu": "Two quick doors", "hint": "Both doors close fast. Three red slits.", "start": [120, 620], "goal": [830, 200], "walls": [[[70, 470], [320, 470]], [[440, 470], [890, 470]], [[70, 320], [560, 320]], [[680, 320], [890, 320]]], "hazards": [[[70, 535.0], [568.0, 535.0]], [[632.0, 535.0], [890, 535.0]], [[70, 545.0], [568.0, 545.0]], [[632.0, 545.0], [890, 545.0]], [[70, 555.0], [568.0, 555.0]], [[632.0, 555.0], [890, 555.0]], [[70, 565.0], [568.0, 565.0]], [[632.0, 565.0], [890, 565.0]], [[70, 575.0], [568.0, 575.0]], [[632.0, 575.0], [890, 575.0]], [[70, 585.0], [568.0, 585.0]], [[632.0, 585.0], [890, 585.0]], [[70, 245.0], [592.0, 245.0]], [[648.0, 245.0], [890, 245.0]], [[70, 255.0], [592.0, 255.0]], [[648.0, 255.0], [890, 255.0]], [[70, 265.0], [592.0, 265.0]], [[648.0, 265.0], [890, 265.0]], [[70, 275.0], [592.0, 275.0]], [[648.0, 275.0], [890, 275.0]], [[70, 285.0], [592.0, 285.0]], [[648.0, 285.0], [890, 285.0]], [[70, 295.0], [592.0, 295.0]], [[648.0, 295.0], [890, 295.0]]], "doors": [[[320, 470], [440, 470]], [[560, 320], [680, 320]]], "buttons": [{"pos": [760, 620], "clicks": 4, "door": 0, "time": 2.5}, {"pos": [200, 400], "clicks": 6, "door": 1, "time": 2.0}], "orbs": [], "blinkers": []}, {"name": "Level 19", "menu": "One second", "hint": "The door stays open for one second.", "start": [120, 600], "goal": [830, 200], "walls": [[[70, 480], [260, 480]], [[380, 480], [890, 480]]], "hazards": [[[70, 365.0], [270.0, 365.0]], [[330.0, 365.0], [890, 365.0]], [[70, 375.0], [270.0, 375.0]], [[330.0, 375.0], [890, 375.0]], [[70, 385.0], [270.0, 385.0]], [[330.0, 385.0], [890, 385.0]], [[70, 395.0], [270.0, 395.0]], [[330.0, 395.0], [890, 395.0]], [[70, 405.0], [270.0, 405.0]], [[330.0, 405.0], [890, 405.0]], [[70, 415.0], [270.0, 415.0]], [[330.0, 415.0], [890, 415.0]], [[70, 255.0], [712.0, 255.0]], [[768.0, 255.0], [890, 255.0]], [[70, 265.0], [712.0, 265.0]], [[768.0, 265.0], [890, 265.0]], [[70, 275.0], [712.0, 275.0]], [[768.0, 275.0], [890, 275.0]], [[70, 285.0], [712.0, 285.0]], [[768.0, 285.0], [890, 285.0]], [[70, 295.0], [712.0, 295.0]], [[768.0, 295.0], [890, 295.0]], [[70, 305.0], [712.0, 305.0]], [[768.0, 305.0], [890, 305.0]]], "doors": [[[260, 480], [380, 480]]], "buttons": [{"pos": [150, 560], "clicks": 4, "door": 0, "time": 1.0}], "orbs": [], "blinkers": []}, {"name": "Level 20", "menu": "Final test", "hint": "One second door between the two red blocks. Go.", "start": [120, 600], "goal": [830, 180], "walls": [[[70, 330], [420, 330]], [[540, 330], [890, 330]]], "hazards": [[[70, 385.0], [452.0, 385.0]], [[508.0, 385.0], [890, 385.0]], [[70, 395.0], [452.0, 395.0]], [[508.0, 395.0], [890, 395.0]], [[70, 405.0], [452.0, 405.0]], [[508.0, 405.0], [890, 405.0]], [[70, 415.0], [452.0, 415.0]], [[508.0, 415.0], [890, 415.0]], [[70, 425.0], [452.0, 425.0]], [[508.0, 425.0], [890, 425.0]], [[70, 435.0], [452.0, 435.0]], [[508.0, 435.0], [890, 435.0]], [[70, 215.0], [272.0, 215.0]], [[328.0, 215.0], [890, 215.0]], [[70, 225.0], [272.0, 225.0]], [[328.0, 225.0], [890, 225.0]], [[70, 235.0], [272.0, 235.0]], [[328.0, 235.0], [890, 235.0]], [[70, 245.0], [272.0, 245.0]], [[328.0, 245.0], [890, 245.0]], [[70, 255.0], [272.0, 255.0]], [[328.0, 255.0], [890, 255.0]], [[70, 265.0], [272.0, 265.0]], [[328.0, 265.0], [890, 265.0]]], "doors": [[[420, 330], [540, 330]]], "buttons": [{"pos": [150, 580], "clicks": 6, "door": 0, "time": 1.0}], "orbs": [], "blinkers": []}, {"name": "Level 21", "menu": "First jump", "hint": "The wall is full. Take the orb near the wall, then jump it. R if you lose it.", "start": [120, 600], "goal": [830, 200], "walls": [[[480, 650], [480, 150]]], "hazards": [], "doors": [], "buttons": [], "orbs": [[300, 600]], "blinkers": []}, {"name": "Level 22", "menu": "Red jump", "hint": "The orb jumps one red line. Go.", "start": [120, 600], "goal": [830, 200], "walls": [[[70, 300], [600, 300]]], "hazards": [[[70, 430], [890, 430]]], "doors": [], "buttons": [], "orbs": [[150, 520]], "blinkers": []}, {"name": "Level 23", "menu": "Short jump", "hint": "Go above the red bar, then jump the wall. A jump in the wrong spot traps you. R if stuck.", "start": [120, 600], "goal": [830, 200], "walls": [[[70, 430], [890, 430]], [[100, 430], [100, 220]], [[340, 430], [340, 220]], [[100, 220], [340, 220]]], "hazards": [[[340, 650], [340, 510]]], "doors": [], "buttons": [], "orbs": [[200, 600]], "blinkers": []}, {"name": "Level 24", "menu": "Two walls", "hint": "Two full walls. Two orbs. Jump both.", "start": [120, 600], "goal": [830, 200], "walls": [[[70, 520], [890, 520]], [[70, 380], [890, 380]]], "hazards": [], "doors": [], "buttons": [], "orbs": [[300, 600], [700, 460]], "blinkers": []}, {"name": "Level 25", "menu": "Two jumps", "hint": "One orb for the wall, one for the red line.", "start": [120, 600], "goal": [830, 200], "walls": [[[70, 500], [890, 500]]], "hazards": [[[70, 350], [890, 350]]], "doors": [], "buttons": [], "orbs": [[200, 600], [250, 450]], "blinkers": []}, {"name": "Level 26", "menu": "Red ladder", "hint": "Red, wall, red. Three orbs, three jumps.", "start": [120, 600], "goal": [830, 200], "walls": [[[70, 330], [890, 330]]], "hazards": [[[70, 460], [890, 460]], [[70, 220], [890, 220]]], "doors": [], "buttons": [], "orbs": [[150, 560], [200, 420], [750, 270]], "blinkers": []}, {"name": "Level 27", "menu": "Door and orb", "hint": "Click the block, then jump the red line.", "start": [120, 600], "goal": [830, 200], "walls": [[[70, 470], [400, 470]], [[520, 470], [890, 470]]], "hazards": [[[70, 320], [890, 320]]], "doors": [[[400, 470], [520, 470]]], "buttons": [{"pos": [150, 550], "clicks": 4, "door": 0, "time": 2.5}], "orbs": [[340, 420]], "blinkers": []}, {"name": "Level 28", "menu": "Red gate", "hint": "Timed door, two full walls, and red gates. Stay sharp.", "start": [120, 600], "goal": [830, 180], "walls": [[[70, 520], [400, 520]], [[520, 520], [890, 520]], [[70, 380], [890, 380]], [[70, 260], [890, 260]]], "hazards": [[[400, 520], [400, 380]], [[620, 380], [620, 260]]], "doors": [[[400, 520], [520, 520]]], "buttons": [{"pos": [150, 580], "clicks": 4, "door": 0, "time": 2.0}], "orbs": [[250, 450], [750, 450], [750, 320]], "blinkers": []}, {"name": "Level 29", "menu": "Up the stairs", "hint": "Full walls and big trap boxes. A jump into a box traps you. Press R if you are stuck.", "start": [120, 600], "goal": [830, 180], "walls": [[[70, 500], [890, 500]], [[70, 380], [890, 380]], [[70, 260], [890, 260]], [[280, 500], [280, 415]], [[500, 500], [500, 415]], [[280, 415], [500, 415]], [[480, 380], [480, 295]], [[710, 380], [710, 295]], [[480, 295], [710, 295]], [[260, 260], [260, 175]], [[490, 260], [490, 175]], [[260, 175], [490, 175]]], "hazards": [[[150, 500], [150, 560]], [[820, 380], [820, 440]], [[160, 260], [160, 200]], [[560, 430], [890, 430]]], "doors": [], "buttons": [], "orbs": [[200, 600], [150, 420], [750, 330]], "blinkers": []}, {"name": "Level 30", "menu": "The last maze", "hint": "A big maze. The green circle is the end.", "start": [107, 627], "goal": [827, 174], "walls": [[[145, 195], [443, 195]], [[517, 195], [592, 195]], [[666, 195], [890, 195]], [[70, 241], [219, 241]], [[443, 241], [666, 241]], [[741, 241], [890, 241]], [[219, 286], [294, 286]], [[443, 286], [517, 286]], [[815, 286], [890, 286]], [[70, 332], [741, 332]], [[145, 377], [219, 377]], [[368, 377], [815, 377]], [[145, 423], [294, 423]], [[368, 423], [890, 423]], [[70, 468], [145, 468]], [[219, 468], [294, 468]], [[368, 468], [517, 468]], [[592, 468], [815, 468]], [[145, 514], [219, 514]], [[294, 514], [368, 514]], [[517, 514], [592, 514]], [[666, 514], [741, 514]], [[70, 559], [145, 559]], [[368, 559], [517, 559]], [[592, 559], [890, 559]], [[219, 605], [294, 605]], [[443, 605], [666, 605]], [[145, 286], [145, 332]], [[145, 377], [145, 423]], [[145, 514], [145, 559]], [[145, 605], [145, 650]], [[219, 195], [219, 286]], [[219, 514], [219, 605]], [[294, 241], [294, 286]], [[294, 332], [294, 377]], [[294, 423], [294, 650]], [[368, 195], [368, 514]], [[368, 559], [368, 605]], [[443, 195], [443, 286]], [[443, 332], [443, 377]], [[443, 514], [443, 559]], [[443, 605], [443, 650]], [[517, 150], [517, 195]], [[517, 286], [517, 332]], [[517, 377], [517, 514]], [[517, 559], [517, 605]], [[592, 286], [592, 468]], [[592, 514], [592, 559]], [[666, 150], [666, 195]], [[666, 241], [666, 286]], [[666, 468], [666, 514]], [[741, 195], [741, 332]], [[741, 559], [741, 605]], [[815, 241], [815, 286]], [[815, 286], [815, 377]], [[815, 514], [815, 559]], [[815, 605], [815, 650]]], "hazards": [], "doors": [], "buttons": [], "orbs": [[183, 219], [838, 261], [406, 354], [554, 355], [843, 368], [556, 450], [327, 484], [837, 576], [258, 618]], "blinkers": []}, {"name": "Level 31", "menu": "First blink", "hint": "One red bar. It is on and off. Cross it when it is gone.", "start": [120, 600], "goal": [830, 200], "walls": [], "hazards": [], "doors": [], "buttons": [], "orbs": [], "blinkers": [{"seg": [[70, 400], [890, 400]], "period": 4.0, "on": 2.4, "phase": 0.0}]}, {"name": "Level 32", "menu": "Two beats", "hint": "Two bars with opposite beats. Wait for both.", "start": [120, 600], "goal": [830, 200], "walls": [], "hazards": [], "doors": [], "buttons": [], "orbs": [], "blinkers": [{"seg": [[70, 480], [890, 480]], "period": 3.6, "on": 2.0, "phase": 0.0}, {"seg": [[70, 300], [890, 300]], "period": 3.6, "on": 2.0, "phase": 1.8}]}, {"name": "Level 33", "menu": "Three beats", "hint": "Three bars. Cross one bar at a time.", "start": [120, 620], "goal": [830, 180], "walls": [], "hazards": [], "doors": [], "buttons": [], "orbs": [], "blinkers": [{"seg": [[70, 560], [890, 560]], "period": 3.2, "on": 1.8, "phase": 0.0}, {"seg": [[70, 420], [890, 420]], "period": 3.2, "on": 1.8, "phase": 1.05}, {"seg": [[70, 280], [890, 280]], "period": 3.2, "on": 1.8, "phase": 2.1}]}, {"name": "Level 34", "menu": "Find the gate", "hint": "One gap in the wall, two bars to time.", "start": [120, 600], "goal": [830, 180], "walls": [[[70, 500], [300, 500]], [[420, 500], [890, 500]]], "hazards": [], "doors": [], "buttons": [], "orbs": [], "blinkers": [{"seg": [[70, 380], [890, 380]], "period": 3.0, "on": 1.6, "phase": 0.0}, {"seg": [[70, 250], [890, 250]], "period": 3.0, "on": 1.6, "phase": 1.5}]}, {"name": "Level 35", "menu": "Fast gate", "hint": "The short bar over the gap blinks fast.", "start": [120, 620], "goal": [830, 180], "walls": [[[70, 470], [430, 470]], [[550, 470], [890, 470]]], "hazards": [], "doors": [], "buttons": [], "orbs": [], "blinkers": [{"seg": [[70, 390], [890, 390]], "period": 2.6, "on": 1.3, "phase": 0.0}, {"seg": [[70, 260], [890, 260]], "period": 2.6, "on": 1.3, "phase": 1.3}, {"seg": [[430, 540], [550, 540]], "period": 1.3, "on": 0.65, "phase": 0.0}]}, {"name": "Level 36", "menu": "Stagger", "hint": "Three bars and two walls. Keep the beat.", "start": [120, 620], "goal": [830, 180], "walls": [[[70, 440], [360, 440]], [[480, 440], [890, 440]], [[70, 300], [430, 300]], [[550, 300], [890, 300]]], "hazards": [], "doors": [], "buttons": [], "orbs": [], "blinkers": [{"seg": [[70, 540], [890, 540]], "period": 2.4, "on": 1.2, "phase": 0.0}, {"seg": [[70, 380], [890, 380]], "period": 2.4, "on": 1.2, "phase": 0.6}, {"seg": [[70, 240], [890, 240]], "period": 2.4, "on": 1.2, "phase": 1.2}]}, {"name": "Level 37", "menu": "Tight timing", "hint": "Short safe time. Do not wait too long.", "start": [120, 620], "goal": [830, 180], "walls": [[[70, 480], [390, 480]], [[510, 480], [890, 480]], [[70, 330], [300, 330]], [[420, 330], [890, 330]]], "hazards": [], "doors": [], "buttons": [], "orbs": [], "blinkers": [{"seg": [[70, 560], [890, 560]], "period": 2.0, "on": 1.0, "phase": 0.0}, {"seg": [[70, 410], [890, 410]], "period": 2.0, "on": 1.0, "phase": 0.5}, {"seg": [[70, 270], [890, 270]], "period": 2.0, "on": 1.0, "phase": 1.0}]}, {"name": "Level 38", "menu": "Double gate", "hint": "Two gates and four fast bars.", "start": [120, 620], "goal": [830, 180], "walls": [[[70, 520], [700, 520]], [[820, 520], [890, 520]], [[70, 380], [400, 380]], [[520, 380], [890, 380]]], "hazards": [], "doors": [], "buttons": [], "orbs": [], "blinkers": [{"seg": [[70, 580], [890, 580]], "period": 1.8, "on": 0.9, "phase": 0.0}, {"seg": [[70, 450], [890, 450]], "period": 1.8, "on": 0.9, "phase": 0.9}, {"seg": [[70, 300], [890, 300]], "period": 1.8, "on": 0.9, "phase": 0.4}, {"seg": [[70, 240], [890, 240]], "period": 1.8, "on": 0.9, "phase": 1.3}]}, {"name": "Level 39", "menu": "Sprint", "hint": "Four bars blinking super fast. Move on the beat.", "start": [120, 620], "goal": [830, 180], "walls": [[[70, 470], [400, 470]], [[520, 470], [890, 470]], [[70, 350], [300, 350]], [[420, 350], [890, 350]]], "hazards": [], "doors": [], "buttons": [], "orbs": [], "blinkers": [{"seg": [[70, 570], [890, 570]], "period": 0.5, "on": 0.25, "phase": 0.0}, {"seg": [[70, 430], [890, 430]], "period": 0.5, "on": 0.25, "phase": 0.25}, {"seg": [[70, 300], [890, 300]], "period": 0.8, "on": 0.4, "phase": 0.0}, {"seg": [[70, 250], [890, 250]], "period": 0.8, "on": 0.4, "phase": 0.4}]}, {"name": "Level 40", "menu": "The red wave", "hint": "An entire row of fast-blinking red lines. Cross them all.", "start": [120, 620], "goal": [830, 180], "walls": [], "hazards": [], "doors": [], "buttons": [], "orbs": [], "blinkers": [{"seg": [[70, 570], [890, 570]], "period": 1.3, "on": 0.65, "phase": 0.0}, {"seg": [[70, 502], [890, 502]], "period": 1.3, "on": 0.65, "phase": 0.2}, {"seg": [[70, 434], [890, 434]], "period": 1.3, "on": 0.65, "phase": 0.4}, {"seg": [[70, 366], [890, 366]], "period": 1.3, "on": 0.65, "phase": 0.6000000000000001}, {"seg": [[70, 298], [890, 298]], "period": 1.3, "on": 0.65, "phase": 0.8}, {"seg": [[70, 230], [890, 230]], "period": 1.3, "on": 0.65, "phase": 1.0}]}];
+
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    // Web Audio synthesizer
+    let audioCtx = null;
+    let soundOn = true;
+    function ensureAudio() {
+      if (!soundOn) return null;
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+    function playTone(freq, dur, type = "sine", vol = 0.08) {
+      const ac = ensureAudio();
+      if (!ac) return;
+      try {
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, ac.currentTime);
+        gain.gain.setValueAtTime(vol, ac.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start();
+        osc.stop(ac.currentTime + dur);
+      } catch (e) {}
+    }
+
+    // Geometry helpers
+    function distPointSegment(px, py, ax, ay, bx, by) {
+      const dx = bx - ax;
+      const dy = by - ay;
+      const lenSq = dx * dx + dy * dy;
+      if (lenSq === 0) return Math.hypot(px - ax, py - ay);
+      let t = ((px - ax) * dx + (py - ay) * dy) / lenSq;
+      t = Math.max(0, Math.min(1, t));
+      return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+    }
+
+    function hitsSegment(px, py, seg, radius) {
+      return distPointSegment(px, py, seg[0][0], seg[0][1], seg[1][0], seg[1][1]) < radius;
+    }
+
+    function borderSegments() {
+      return [
+        [[PLAY.left, PLAY.top], [PLAY.right, PLAY.top]],
+        [[PLAY.right, PLAY.top], [PLAY.right, PLAY.bottom]],
+        [[PLAY.right, PLAY.bottom], [PLAY.left, PLAY.bottom]],
+        [[PLAY.left, PLAY.bottom], [PLAY.left, PLAY.top]]
+      ];
+    }
+
+    function moveArrow(pos, target, walls, hazards, stepsPerPx = 0.5) {
+      let px = pos[0], py = pos[1];
+      const dx = target[0] - px;
+      const dy = target[1] - py;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 0.5) return { pos: [px, py], blocked: false, hit: false };
+
+      const steps = Math.max(1, Math.floor(dist / stepsPerPx));
+      const sx = dx / steps;
+      const sy = dy / steps;
+      const wallLimit = TIP_R + WALL_W / 2;
+      const hazLimit = TIP_R + HAZARD_W / 2;
+
+      for (let i = 0; i < steps; i++) {
+        const hitXY = walls.some(w => hitsSegment(px + sx, py + sy, w, wallLimit));
+        if (!hitXY) {
+          px += sx; py += sy;
+        } else if (!walls.some(w => hitsSegment(px + sx, py, w, wallLimit))) {
+          px += sx;
+        } else if (!walls.some(w => hitsSegment(px, py + sy, w, wallLimit))) {
+          py += sy;
+        } else {
+          return { pos: [px, py], blocked: true, hit: false };
+        }
+        if (hazards.some(h => hitsSegment(px, py, h, hazLimit))) {
+          return { pos: [px, py], blocked: false, hit: true };
+        }
+      }
+      return { pos: [px, py], blocked: false, hit: false };
+    }
+
+    function teleportJump(pos, dir, walls, hazards) {
+      const wallLimit = TIP_R + WALL_W / 2;
+      const hazLimit = TIP_R + HAZARD_W / 2;
+      const x = pos[0], y = pos[1];
+      let best = [x, y];
+      for (let step = 1; step <= TELEPORT_DIST; step++) {
+        const nx = x + dir[0] * step;
+        const ny = y + dir[1] * step;
+        if (walls.some(w => hitsSegment(nx, ny, w, wallLimit))) continue;
+        if (hazards.some(h => hitsSegment(nx, ny, h, hazLimit))) continue;
+        best = [nx, ny];
+      }
+      return { pos: best, moved: best[0] !== x || best[1] !== y };
+    }
+
+    // Menu buttons layout (6 columns for 40 levels)
+    const menuButtons = [];
+    const cols = LEVELS.length <= 30 ? 5 : 6;
+    const bw = cols === 5 ? 168 : 144;
+    const bh = cols === 5 ? 56 : 48;
+    const gap = 12, vgap = 8;
+    const mLeft = Math.floor((WIDTH - (cols * bw + (cols - 1) * gap)) / 2);
+    const mTop = 246;
+    for (let i = 0; i < LEVELS.length; i++) {
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+      menuButtons.push({
+        x: mLeft + col * (bw + gap),
+        y: mTop + row * (bh + vgap),
+        w: bw,
+        h: bh,
+        index: i
+      });
+    }
+
+    // Game state
+    const STATE = { MENU: "menu", PLAY: "play", COMPLETE: "complete", WIN: "win" };
+    let state = STATE.MENU;
+    let levelIndex = 0;
+    let level = null;
+    let baseWalls = [];
+    let walls = [];
+    let hazards = [];
+    let blinkers = [];
+    let liveHazards = [];
+    let doors = [];
+    let buttons = [];
+    let orbs = [];
+    let holding = false;
+    let pos = [WIDTH / 2, HEIGHT / 2];
+    let mouseAbs = [WIDTH / 2, HEIGHT / 2];
+    let pendingDelta = [0, 0];
+    let lastClient = null;
+    let lockUntil = 0;
+    let flash = 0;
+    let deaths = 0;
+    let completeAt = 0;
+    let elapsed = 0;
+
+    function setState(next) {
+      state = next;
+      pendingDelta = [0, 0];
+      if (next !== STATE.PLAY && document.pointerLockElement === canvas) {
+        try { document.exitPointerLock(); } catch (e) {}
+      }
+      if (next !== STATE.PLAY) {
+        mouseAbs = [pos[0], pos[1]];
+      }
+    }
+
+    function activeWalls() {
+      const list = baseWalls.slice();
+      for (const d of doors) {
+        if (!d.open) list.push(d.seg);
+      }
+      return list;
+    }
+
+    function hazardsNow(nowMs) {
+      const live = hazards.slice();
+      const sec = nowMs / 1000;
+      for (const b of blinkers) {
+        if (((sec + b.phase) % b.period) < b.on) {
+          live.push(b.seg);
+        }
+      }
+      return live;
+    }
+
+    function teleportToStart() {
+      const s = level.start;
+      pos = [s[0], s[1]];
+      pendingDelta = [0, 0];
+      lockUntil = performance.now() + 120;
+    }
+
+    function startLevel(idx) {
+      levelIndex = idx;
+      level = LEVELS[idx];
+      baseWalls = borderSegments().concat(level.walls);
+      hazards = level.hazards.slice();
+      blinkers = level.blinkers.map(b => ({ ...b }));
+      liveHazards = hazards.slice();
+      doors = level.doors.map(seg => ({ seg, open: false, until: 0, time: 1.0 }));
+      buttons = level.buttons.map(b => ({
+        pos: b.pos, need: b.clicks, done: 0, door: b.door, time: b.time, pulse: 0
+      }));
+      orbs = level.orbs.map(o => ({ pos: o, taken: false }));
+      holding = false;
+      walls = baseWalls.slice();
+      flash = 0;
+      setState(STATE.PLAY);
+      teleportToStart();
+    }
+
+    function resetLevel() {
+      flash = 0.35;
+      walls = baseWalls.slice();
+      for (const d of doors) { d.open = false; d.until = 0; }
+      for (const b of buttons) { b.done = 0; }
+      for (const o of orbs) { o.taken = false; }
+      holding = false;
+      teleportToStart();
+    }
+
+    function die() {
+      deaths += 1;
+      playTone(180, 0.16, "sawtooth", 0.09);
+      resetLevel();
+    }
+
+    function nextLevel() {
+      if (levelIndex + 1 < LEVELS.length) {
+        startLevel(levelIndex + 1);
+      } else {
+        playTone(660, 0.25, "triangle", 0.1);
+        setState(STATE.WIN);
+      }
+    }
+
+    function collectOrbs() {
+      for (const orb of orbs) {
+        if (orb.taken) continue;
+        if (Math.hypot(pos[0] - orb.pos[0], pos[1] - orb.pos[1]) < ORB_R) {
+          orb.taken = true;
+          holding = true;
+          playTone(580, 0.12, "sine", 0.08);
+        }
+      }
+    }
+
+    function jump(dir) {
+      if (state !== STATE.PLAY || !holding) return;
+      const now = performance.now();
+      const live = hazardsNow(now);
+      const res = teleportJump(pos, dir, walls, live);
+      if (!res.moved) return;
+      if (live.some(h => hitsSegment(res.pos[0], res.pos[1], h, TIP_R + HAZARD_W / 2))) {
+        return;
+      }
+      pos = res.pos;
+      holding = false;
+      pendingDelta = [0, 0];
+      playTone(760, 0.1, "triangle", 0.08);
+      collectOrbs();
+      const g = level.goal;
+      if (Math.hypot(pos[0] - g[0], pos[1] - g[1]) < GOAL_R) {
+        playTone(520, 0.18, "sine", 0.09);
+        setState(STATE.COMPLETE);
+        completeAt = now;
+      }
+    }
+
+    function clickButton() {
+      const now = performance.now();
+      for (const b of buttons) {
+        if (b.done >= b.need) continue;
+        const door = doors[b.door];
+        if (door.open) continue;
+        if (Math.hypot(pos[0] - b.pos[0], pos[1] - b.pos[1]) > BUTTON_REACH) continue;
+        b.done += 1;
+        b.pulse = 0.18;
+        playTone(440 + b.done * 30, 0.06, "square", 0.05);
+        if (b.done >= b.need) {
+          door.open = true;
+          door.time = b.time;
+          door.until = now + b.time * 1000;
+          b.done = 0;
+          playTone(620, 0.14, "triangle", 0.08);
+        }
+      }
+    }
+
+    function canvasCoords(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      return [
+        ((clientX - rect.left) / rect.width) * WIDTH,
+        ((clientY - rect.top) / rect.height) * HEIGHT
+      ];
+    }
+
+    canvas.addEventListener("pointerdown", (e) => {
+      ensureAudio();
+      const pt = canvasCoords(e.clientX, e.clientY);
+      lastClient = [e.clientX, e.clientY];
+
+      if (state === STATE.MENU) {
+        for (const btn of menuButtons) {
+          if (pt[0] >= btn.x && pt[0] <= btn.x + btn.w && pt[1] >= btn.y && pt[1] <= btn.y + btn.h) {
+            playTone(520, 0.07, "sine", 0.06);
+            startLevel(btn.index);
+            return;
+          }
+        }
+      } else if (state === STATE.PLAY) {
+        if (e.pointerType === "mouse" && document.pointerLockElement !== canvas && canvas.requestPointerLock) {
+          try { canvas.requestPointerLock(); } catch (err) {}
+        }
+        clickButton();
+      } else if (state === STATE.COMPLETE) {
+        if (performance.now() - completeAt > 350) {
+          nextLevel();
+        }
+      } else if (state === STATE.WIN) {
+        setState(STATE.MENU);
+      }
+    });
+
+    window.addEventListener("pointermove", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = WIDTH / (rect.width || WIDTH);
+      const scaleY = HEIGHT / (rect.height || HEIGHT);
+
+      if (state === STATE.PLAY) {
+        if (document.pointerLockElement === canvas) {
+          pendingDelta[0] += e.movementX * scaleX;
+          pendingDelta[1] += e.movementY * scaleY;
+        } else {
+          if (lastClient !== null) {
+            pendingDelta[0] += (e.clientX - lastClient[0]) * scaleX;
+            pendingDelta[1] += (e.clientY - lastClient[1]) * scaleY;
+          }
+          lastClient = [e.clientX, e.clientY];
+        }
+      } else {
+        mouseAbs = canvasCoords(e.clientX, e.clientY);
+        lastClient = [e.clientX, e.clientY];
+      }
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        setState(STATE.MENU);
+        return;
+      }
+      if (state === STATE.PLAY) {
+        if (e.key === "r" || e.key === "R") {
+          resetLevel();
+        } else if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") {
+          e.preventDefault(); jump([0, -1]);
+        } else if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") {
+          e.preventDefault(); jump([0, 1]);
+        } else if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
+          e.preventDefault(); jump([-1, 0]);
+        } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
+          e.preventDefault(); jump([1, 0]);
+        }
+      } else if (state === STATE.COMPLETE) {
+        if (e.key === " " || e.key === "Enter") {
+          e.preventDefault(); nextLevel();
+        }
+      } else if (state === STATE.WIN) {
+        if (e.key === " " || e.key === "Enter") {
+          e.preventDefault(); setState(STATE.MENU);
+        }
+      }
+    });
+
+    document.getElementById("btnMenu").addEventListener("click", () => setState(STATE.MENU));
+    document.getElementById("btnRestart").addEventListener("click", () => {
+      if (state === STATE.PLAY) resetLevel();
+    });
+    const btnSound = document.getElementById("btnSound");
+    btnSound.addEventListener("click", () => {
+      soundOn = !soundOn;
+      btnSound.textContent = soundOn ? "Sound: On" : "Sound: Off";
+    });
+    document.getElementById("btnLeft").addEventListener("click", () => jump([-1, 0]));
+    document.getElementById("btnUp").addEventListener("click", () => jump([0, -1]));
+    document.getElementById("btnDown").addEventListener("click", () => jump([0, 1]));
+    document.getElementById("btnRight").addEventListener("click", () => jump([1, 0]));
+
+    // Drawing helpers
+    function drawRoundRect(x, y, w, h, r, fill, stroke, lineWidth = 0) {
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, r);
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      if (stroke && lineWidth > 0) {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = lineWidth;
+        ctx.stroke();
+      }
+    }
+
+    function drawThickLine(color, seg, width) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(seg[0][0], seg[0][1]);
+      ctx.lineTo(seg[1][0], seg[1][1]);
+      ctx.stroke();
+    }
+
+    function drawDashedLine(color, seg, width) {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.lineCap = "butt";
+      ctx.setLineDash([9, 7]);
+      ctx.beginPath();
+      ctx.moveTo(seg[0][0], seg[0][1]);
+      ctx.lineTo(seg[1][0], seg[1][1]);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawPointer(x, y, glow) {
+      const py = y - TIP_DY;
+      if (glow) {
+        for (const [rad, alpha] of [[30, 0.18], [22, 0.24], [14, 0.35]]) {
+          ctx.fillStyle = `rgba(52, 116, 214, ${alpha})`;
+          ctx.beginPath();
+          ctx.arc(x, py, rad, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.beginPath();
+      ARROW.forEach((p, idx) => {
+        const sx = x + p[0] * 1.15 + 2;
+        const sy = py + p[1] * 1.15 + 2;
+        if (idx === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+      });
+      ctx.closePath();
+      ctx.fillStyle = "#969187";
+      ctx.fill();
+
+      ctx.beginPath();
+      ARROW.forEach((p, idx) => {
+        const sx = x + p[0] * 1.15;
+        const sy = py + p[1] * 1.15;
+        if (idx === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+      });
+      ctx.closePath();
+      ctx.fillStyle = WHITE;
+      ctx.fill();
+      ctx.strokeStyle = BLACK;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    function drawMenu(win) {
+      ctx.fillStyle = BG;
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = BLACK;
+      ctx.font = "700 50px sans-serif";
+      ctx.fillText("Cursor Maze", WIDTH / 2, 82);
+
+      ctx.font = "19px sans-serif";
+      ctx.fillStyle = win ? GREEN : GREY;
+      const line = win
+        ? `You finished all ${LEVELS.length} levels! Total deaths: ${deaths}`
+        : "Black = wall.  Red = back to start.  Amber block = door.  Blue orb = one jump.";
+      ctx.fillText(line, WIDTH / 2, 140);
+
+      ctx.font = "16px sans-serif";
+      ctx.fillStyle = RED;
+      ctx.fillText("Blinking red bar = on and off. Time your move.", WIDTH / 2, 178);
+      ctx.fillStyle = GREY;
+      ctx.fillText("ESC menu   R restart   Click level to start", WIDTH / 2, 202);
+      ctx.fillStyle = BLUE;
+      ctx.fillText("Jump: take a blue orb, then press an arrow key or WASD.", WIDTH / 2, 224);
+
+      for (const btn of menuButtons) {
+        const lvl = LEVELS[btn.index];
+        const hover = mouseAbs[0] >= btn.x && mouseAbs[0] <= btn.x + btn.w &&
+                      mouseAbs[1] >= btn.y && mouseAbs[1] <= btn.y + btn.h;
+        drawRoundRect(btn.x, btn.y, btn.w, btn.h, 12, hover ? BLACK : WHITE, BLACK, 3);
+        ctx.fillStyle = hover ? BG : BLACK;
+        ctx.font = "700 18px sans-serif";
+        ctx.fillText(lvl.name, btn.x + btn.w / 2, btn.y + btn.h * 0.40);
+        ctx.fillStyle = hover ? BG : GREY;
+        ctx.font = "13px sans-serif";
+        ctx.fillText(lvl.menu, btn.x + btn.w / 2, btn.y + btn.h * 0.74);
+      }
+
+      drawPointer(pos[0], pos[1], false);
+    }
+
+    function drawLevel(nowMs) {
+      ctx.fillStyle = BG;
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+      // Goal
+      const pulse = 3 * Math.sin(elapsed * 4);
+      ctx.fillStyle = GREEN_SOFT;
+      ctx.beginPath();
+      ctx.arc(level.goal[0], level.goal[1], GOAL_R + 8 + pulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = GREEN;
+      ctx.beginPath();
+      ctx.arc(level.goal[0], level.goal[1], GOAL_R, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Blinker off-state indicators
+      for (const b of blinkers) {
+        if (liveHazards.includes(b.seg)) continue;
+        const cycle = (nowMs / 1000 + b.phase) % b.period;
+        const soon = b.period - cycle <= 0.45;
+        drawDashedLine(soon ? "#f6b0b0" : "#fadede", b.seg, 6);
+      }
+
+      // Live hazards
+      for (const hz of liveHazards) {
+        drawThickLine(RED_SOFT, hz, HAZARD_W + 8);
+        drawThickLine(RED, hz, HAZARD_W);
+      }
+
+      // Doors
+      for (const d of doors) {
+        if (d.open) {
+          drawDashedLine(AMBER, d.seg, 5);
+          const mx = (d.seg[0][0] + d.seg[1][0]) / 2;
+          const my = (d.seg[0][1] + d.seg[1][1]) / 2;
+          const left = Math.max(0, (d.until - nowMs) / 1000);
+          drawRoundRect(mx - 30, my - 10, 60, 8, 4, AMBER_SOFT);
+          const frac = d.time ? left / d.time : 0;
+          drawRoundRect(mx - 30, my - 10, 60 * frac, 8, 4, GREEN);
+          ctx.fillStyle = BLACK;
+          ctx.font = "14px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(left.toFixed(1) + "s", mx, my - 24);
+        } else {
+          drawThickLine(DOOR_GREY, d.seg, DOOR_W);
+          for (const end of d.seg) {
+            ctx.fillStyle = AMBER;
+            ctx.beginPath();
+            ctx.arc(end[0], end[1], 5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+
+      // Arena border
+      ctx.strokeStyle = BLACK;
+      ctx.lineWidth = WALL_W;
+      ctx.strokeRect(PLAY.left, PLAY.top, PLAY.width, PLAY.height);
+
+      // Walls
+      for (const w of level.walls) {
+        drawThickLine(BLACK, w, WALL_W);
+      }
+
+      // Orbs
+      for (const orb of orbs) {
+        if (orb.taken) continue;
+        const p = 2 * Math.sin(elapsed * 4);
+        ctx.fillStyle = BLUE_SOFT;
+        ctx.beginPath();
+        ctx.arc(orb.pos[0], orb.pos[1], ORB_R + 9 + p, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = BLUE;
+        ctx.beginPath();
+        ctx.arc(orb.pos[0], orb.pos[1], ORB_R, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = WHITE;
+        ctx.beginPath();
+        ctx.arc(orb.pos[0] - 4, orb.pos[1] - 5, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Amber buttons
+      for (const b of buttons) {
+        const d = doors[b.door];
+        const size = BUTTON_SIZE + (b.pulse > 0 ? 4 : 0);
+        const done = d.open;
+        drawRoundRect(
+          b.pos[0] - size / 2, b.pos[1] - size / 2, size, size, 10,
+          done ? GREEN_SOFT : AMBER_SOFT,
+          done ? GREEN : "#aa6e14", 3
+        );
+        ctx.fillStyle = done ? GREEN : BLACK;
+        ctx.font = "700 20px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(done ? "OK" : String(b.need - b.done), b.pos[0], b.pos[1]);
+      }
+
+      drawPointer(pos[0], pos[1], holding);
+
+      // HUD
+      ctx.textBaseline = "top";
+      ctx.textAlign = "left";
+      ctx.fillStyle = BLACK;
+      ctx.font = "700 30px sans-serif";
+      ctx.fillText(`${level.name}   (${levelIndex + 1}/${LEVELS.length})`, PLAY.left, 44);
+
+      ctx.textAlign = "right";
+      ctx.fillStyle = RED;
+      ctx.font = "19px sans-serif";
+      ctx.fillText(`Deaths: ${deaths}`, PLAY.right, 52);
+
+      ctx.textAlign = "left";
+      ctx.fillStyle = GREY;
+      ctx.font = "18px sans-serif";
+      ctx.fillText(level.hint, PLAY.left, 86);
+
+      ctx.textAlign = "right";
+      ctx.fillStyle = holding ? BLUE : GREY;
+      ctx.font = "15px sans-serif";
+      const keysText = holding
+        ? "Blue glow: press an arrow key to jump   ESC menu   R restart"
+        : "ESC menu   R restart";
+      ctx.fillText(keysText, PLAY.right, 92);
+
+      if (flash > 0) {
+        ctx.fillStyle = `rgba(222, 58, 58, ${0.28 * (flash / 0.35)})`;
+        ctx.fillRect(0, 0, WIDTH, HEIGHT);
+      }
+    }
+
+    function drawComplete() {
+      const pw = 500, ph = 200;
+      const px = WIDTH / 2 - pw / 2;
+      const py = 320 - ph / 2;
+      drawRoundRect(px, py + 6, pw, ph, 16, "rgba(0,0,0,0.12)");
+      drawRoundRect(px, py, pw, ph, 16, WHITE, BLACK, 3);
+
+      const last = levelIndex === LEVELS.length - 1;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = BLACK;
+      ctx.font = "700 30px sans-serif";
+      ctx.fillText(last ? "All levels done!" : "Level complete", WIDTH / 2, py + 62);
+
+      ctx.fillStyle = GREY;
+      ctx.font = "19px sans-serif";
+      ctx.fillText(last ? "Click or press SPACE to finish" : "Click or press SPACE for the next level", WIDTH / 2, py + 112);
+
+      ctx.font = "15px sans-serif";
+      ctx.fillText("ESC returns to the menu", WIDTH / 2, py + 152);
+    }
+
+    let lastTime = performance.now();
+    function loop(nowMs) {
+      const dt = Math.min(0.05, (nowMs - lastTime) / 1000);
+      lastTime = nowMs;
+      elapsed += dt;
+
+      if (flash > 0) flash = Math.max(0, flash - dt);
+      for (const b of buttons) {
+        if (b.pulse > 0) b.pulse = Math.max(0, b.pulse - dt);
+      }
+
+      if (state === STATE.MENU || state === STATE.WIN) {
+        pos = [mouseAbs[0], mouseAbs[1]];
+        drawMenu(state === STATE.WIN);
+      } else if (state === STATE.PLAY) {
+        for (const b of buttons) {
+          const d = doors[b.door];
+          if (d.open && nowMs >= d.until) {
+            if (hitsSegment(pos[0], pos[1], d.seg, TIP_R + DOOR_W / 2)) {
+              die();
+              break;
+            }
+            d.open = false;
+            b.done = 0;
+          }
+        }
+        walls = activeWalls();
+        liveHazards = hazardsNow(nowMs);
+
+        const dx = pendingDelta[0], dy = pendingDelta[1];
+        pendingDelta = [0, 0];
+
+        if (nowMs >= lockUntil) {
+          if (liveHazards.some(h => hitsSegment(pos[0], pos[1], h, TIP_R + HAZARD_W / 2))) {
+            die();
+          } else {
+            const target = [pos[0] + dx, pos[1] + dy];
+            const res = moveArrow(pos, target, walls, liveHazards);
+            pos = res.pos;
+            if (res.hit) {
+              die();
+            } else {
+              collectOrbs();
+              const g = level.goal;
+              if (Math.hypot(pos[0] - g[0], pos[1] - g[1]) < GOAL_R) {
+                playTone(520, 0.18, "sine", 0.09);
+                setState(STATE.COMPLETE);
+                completeAt = nowMs;
+              }
+            }
+          }
+        }
+        drawLevel(nowMs);
+        if (state === STATE.COMPLETE) drawComplete();
+      } else if (state === STATE.COMPLETE) {
+        drawLevel(nowMs);
+        drawComplete();
+      }
+
+      requestAnimationFrame(loop);
+    }
+
+    window.onload = () => {
+      requestAnimationFrame(loop);
+    };
+  })();
+  </script>
+</body>
+</html>
