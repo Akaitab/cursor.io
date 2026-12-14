@@ -25,11 +25,11 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 8px 12px;
-      gap: 8px;
+      padding: 4px 6px;
+      gap: 6px;
     }
     :fullscreen .app-wrap, :-webkit-full-screen .app-wrap {
-      padding: 4px;
+      padding: 2px 4px;
       gap: 4px;
     }
     .stage-box {
@@ -42,11 +42,8 @@
       justify-content: center;
     }
     canvas {
-      max-width: 100%;
-      max-height: 100%;
-      aspect-ratio: 960 / 720;
       background: #f2efe8;
-      border-radius: 12px;
+      border-radius: 10px;
       box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
       cursor: none;
       touch-action: none;
@@ -932,7 +929,20 @@
       requestAnimationFrame(loop);
     }
 
+    function resizeCanvas() {
+      const stage = canvas.parentElement;
+      const sw = stage.clientWidth;
+      const sh = stage.clientHeight;
+      if (!sw || !sh) return;
+      const scale = Math.min(sw / WIDTH, sh / HEIGHT);
+      canvas.style.width = Math.floor(WIDTH * scale) + "px";
+      canvas.style.height = Math.floor(HEIGHT * scale) + "px";
+    }
+    window.addEventListener("resize", resizeCanvas);
+    document.addEventListener("fullscreenchange", () => setTimeout(resizeCanvas, 50));
+
     window.onload = () => {
+      resizeCanvas();
       requestAnimationFrame(loop);
     };
   })();
