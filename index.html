@@ -845,6 +845,7 @@
     }
 
     function startLevel(idx) {
+      if (!runToken && typeof ensureRunToken === "function") ensureRunToken();
       levelIndex = idx;
       level = LEVELS[idx];
       mirrorAxis = getMirrorAxis(level.mirror);
@@ -969,6 +970,7 @@
       if (Math.hypot(pos[0] - g[0], pos[1] - g[1]) >= GOAL_R) return false;
       if (!completedLevels.has(levelIndex)) {
         completedLevels.add(levelIndex);
+        if (typeof recordCheckpoint === "function") recordCheckpoint(levelIndex);
         if (completedLevels.size === LEVELS.length && allDoneTime === null) {
           allDoneTime = runTime;
         }
@@ -1214,6 +1216,10 @@
     let lbMode = "api";
     let lbEntries = [];
     let runSubmitted = false;
+    let runToken = "";
+    let lastCheckpointRunTime = 0;
+    let lastCheckpointDeaths = 0;
+    let checkpointQueue = Promise.resolve();
     let playerId = "";
     let savedPlayerName = "";
     try {
@@ -1282,6 +1288,64 @@
       }
     }
 
+    function ensureRunToken() {
+      if (runToken) return;
+      checkpointQueue = checkpointQueue.then(async () => {
+        if (runToken) return;
+        try {
+          const res = await fetch("/api/leaderboard", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "start", playerId })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (data.token) runToken = data.token;
+          }
+        } catch (err) {}
+      });
+    }
+
+    function recordCheckpoint(lvlIdx) {
+      const levelTimeDelta = Math.max(0.25, runTime - lastCheckpointRunTime);
+      const deathsDelta = Math.max(0, deaths - lastCheckpointDeaths);
+      lastCheckpointRunTime = runTime;
+      lastCheckpointDeaths = deaths;
+      checkpointQueue = checkpointQueue.then(async () => {
+        if (!runToken) {
+          try {
+            const startRes = await fetch("/api/leaderboard", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ action: "start", playerId })
+            });
+            if (startRes.ok) {
+              const startData = await startRes.json();
+              if (startData.token) runToken = startData.token;
+            }
+          } catch (err) {}
+        }
+        if (!runToken) return;
+        try {
+          const res = await fetch("/api/leaderboard", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              action: "checkpoint",
+              token: runToken,
+              levelIndex: lvlIdx,
+              levelTime: Math.round(levelTimeDelta * 1000) / 1000,
+              deathsDelta
+            })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (data.token) runToken = data.token;
+          }
+        } catch (err) {}
+      });
+    }
+
     function renderLeaderboard() {
       lbBadge.textContent = lbMode === "api" ? "Global (Live)" : "Local Mode";
       lbBadge.classList.toggle("local", lbMode !== "api");
@@ -1296,7 +1360,7 @@
         const rank = i + 1;
         const rankCls = rank <= 3 ? `lb-rank-${rank}` : "";
         const dateStr = entry.createdAt ? new Date(entry.createdAt).toLocaleDateString() : "-";
-        const isMine = entry.playerId && entry.playerId === playerId;
+        const isMine = Boolean(entry.isMine || (entry.playerId && entry.playerId === playerId));
         const nameHtml = isMine ? `${escapeHtml(entry.name)} <span style="color:#6ee79c;font-size:11px;">(You)</span>` : escapeHtml(entry.name);
         return `<tr>
           <td class="${rankCls}">#${rank}</td>
@@ -1326,7 +1390,7 @@
         return true;
       }
 
-      const hasRuns = lbEntries.some((e) => e.playerId && e.playerId === playerId);
+      const hasRuns = lbEntries.some((e) => e.isMine || (e.playerId && e.playerId === playerId));
       if (!hasRuns) {
         setLbMsg("Player name saved!", "ok");
         return true;
@@ -1359,7 +1423,7 @@
     async function fetchLeaderboard() {
       setLbMsg("Loading leaderboard...", "");
       try {
-        const res = await fetch("/api/leaderboard", { cache: "no-store" });
+        const res = await fetch(`/api/leaderboard?playerId=${encodeURIComponent(playerId)}`, { cache: "no-store" });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         lbMode = "api";
@@ -1407,7 +1471,10 @@
         await syncNameChange(name);
       }
       lbSubmitBtn.disabled = true;
+      await checkpointQueue;
       const payload = {
+        action: "submit",
+        token: runToken,
         playerId,
         name,
         time: Math.round(allDoneTime * 100) / 100,
