@@ -96,6 +96,141 @@
       color: #b4b4c0;
       font-size: 12px;
     }
+    .lb-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(12, 12, 16, 0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 60;
+      cursor: auto;
+      padding: 16px;
+    }
+    .lb-backdrop.open { display: flex; }
+    .lb-modal {
+      width: min(740px, 100%);
+      max-height: 88vh;
+      background: #232329;
+      color: #f2efe8;
+      border: 1px solid #3d3d49;
+      border-radius: 14px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      cursor: auto;
+      user-select: text;
+    }
+    .lb-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 14px 18px;
+      background: #1c1c21;
+      border-bottom: 1px solid #353540;
+    }
+    .lb-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .lb-title { font-size: 18px; font-weight: 700; }
+    .lb-badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #224431;
+      color: #6ee79c;
+      border: 1px solid #2e6b48;
+    }
+    .lb-badge.local {
+      background: #3d3420;
+      color: #f7c86a;
+      border-color: #6e5726;
+    }
+    .lb-body {
+      padding: 14px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow: hidden;
+      flex: 1 1 auto;
+    }
+    .lb-submit {
+      display: none;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px;
+      background: #1d2b24;
+      border: 1px solid #2f6e49;
+      border-radius: 10px;
+    }
+    .lb-submit.show { display: flex; }
+    .lb-submit-info { font-size: 13px; color: #c7f2d6; font-weight: 600; }
+    .lb-submit-form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .lb-input {
+      background: #18181c;
+      color: #f2efe8;
+      border: 1px solid #4a4a58;
+      border-radius: 7px;
+      padding: 7px 10px;
+      font-size: 13px;
+      outline: none;
+    }
+    .lb-input:focus { border-color: #4b89ea; }
+    .lb-msg { font-size: 12px; color: #b4b4c0; min-height: 16px; }
+    .lb-msg.err { color: #ff7b7b; }
+    .lb-msg.ok { color: #6ee79c; }
+    .lb-table-wrap {
+      overflow-y: auto;
+      max-height: 46vh;
+      border: 1px solid #353540;
+      border-radius: 10px;
+      background: #1a1a1f;
+    }
+    .lb-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    .lb-table th, .lb-table td {
+      padding: 9px 11px;
+      text-align: left;
+      border-bottom: 1px solid #2a2a33;
+    }
+    .lb-table th {
+      position: sticky;
+      top: 0;
+      background: #202026;
+      color: #b4b4c0;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .lb-table tr:last-child td { border-bottom: none; }
+    .lb-rank-1 { color: #ffd44d; font-weight: 700; }
+    .lb-rank-2 { color: #d8dee9; font-weight: 700; }
+    .lb-rank-3 { color: #e59d6c; font-weight: 700; }
+    .lb-empty { padding: 26px; text-align: center; color: #9a9aa8; font-size: 13px; }
+    .lb-foot {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 12px 18px;
+      background: #1c1c21;
+      border-top: 1px solid #353540;
+    }
+    .lb-admin-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    button.btn-danger { background: #7a2626; border-color: #a63737; color: #fff; }
+    button.btn-danger:hover { background: #962f2f; }
+    button.btn-sm { padding: 4px 8px; font-size: 12px; }
   </style>
 </head>
 <body>
@@ -107,6 +242,7 @@
       <div class="btn-group">
         <button id="btnMenu" type="button">Menu (ESC)</button>
         <button id="btnSkins" type="button">Skins (S)</button>
+        <button id="btnLeaderboard" type="button">Leaderboard (L)</button>
         <button id="btnRestart" type="button">Restart (R)</button>
         <button id="btnMirror" type="button">Mirror (F2 / M)</button>
         <button id="btnSound" type="button">Sound: On</button>
@@ -118,6 +254,61 @@
         <button id="btnUp" type="button" title="Jump Up">↑</button>
         <button id="btnDown" type="button" title="Jump Down">↓</button>
         <button id="btnRight" type="button" title="Jump Right">→</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="lbBackdrop" class="lb-backdrop" role="dialog" aria-modal="true" aria-labelledby="lbTitle">
+    <div class="lb-modal">
+      <div class="lb-head">
+        <div class="lb-title-wrap">
+          <span id="lbTitle" class="lb-title">Leaderboard</span>
+          <span id="lbBadge" class="lb-badge">Global</span>
+        </div>
+        <div class="btn-group">
+          <button id="lbRefreshBtn" type="button" class="btn-sm">Refresh</button>
+          <button id="lbCloseBtn" type="button" class="btn-sm">Close (ESC)</button>
+        </div>
+      </div>
+      <div class="lb-body">
+        <div id="lbSubmitBox" class="lb-submit">
+          <div id="lbSubmitInfo" class="lb-submit-info">All 100 levels complete!</div>
+          <div class="lb-submit-form">
+            <input id="lbNameInput" class="lb-input" type="text" maxlength="20" placeholder="Your name" />
+            <button id="lbSubmitBtn" type="button" class="accent">Submit Run</button>
+          </div>
+        </div>
+        <div id="lbMsg" class="lb-msg"></div>
+        <div class="lb-table-wrap">
+          <table class="lb-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Player</th>
+                <th>Time</th>
+                <th>Deaths</th>
+                <th>Skin</th>
+                <th>Date</th>
+                <th id="lbAdminCol" style="display:none;">Control</th>
+              </tr>
+            </thead>
+            <tbody id="lbTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="lb-foot">
+        <div class="lb-admin-row" id="lbAdminLocked">
+          <button id="lbAdminToggle" type="button" class="btn-sm">Admin</button>
+          <span id="lbAdminForm" style="display:none; align-items:center; gap:6px;">
+            <input id="lbAdminSecret" class="lb-input" type="password" placeholder="Admin secret" />
+            <button id="lbAdminUnlock" type="button" class="btn-sm accent">Unlock</button>
+          </span>
+        </div>
+        <div class="lb-admin-row" id="lbAdminUnlocked" style="display:none;">
+          <span class="status-note" style="color:#6ee79c;">Admin Active</span>
+          <button id="lbClearAll" type="button" class="btn-sm btn-danger">Reset Leaderboard</button>
+          <button id="lbAdminLock" type="button" class="btn-sm">Lock</button>
+        </div>
       </div>
     </div>
   </div>
@@ -354,6 +545,7 @@
       if (found >= 0) skinIndex = found;
     } catch (e) {}
     const skinsBtnRect = { x: WIDTH - 210, y: 36, w: 140, h: 38 };
+    const lbBtnRect = { x: 70, y: 36, w: 155, h: 38 };
     const skinsBackRect = { x: WIDTH / 2 - 90, y: HEIGHT - 84, w: 180, h: 44 };
     const skinCards = [];
     {
@@ -409,9 +601,12 @@
     let lockUntil = 0;
     let pointerLockBlocked = false;
     let flash = 0;
+    const completedLevels = new Set();
+    let allDoneTime = null;
     let deaths = 0;
     let runTime = 0;
     let levelTime = 0;
+    function isCompleted() { return completedLevels.has(levelIndex); }
     let completeAt = 0;
     let elapsed = 0;
 
@@ -746,19 +941,34 @@
     }
 
     function die() {
-      deaths += 1;
-      levelTime += 3.0;
-      runTime += 3.0;
+      if (!isCompleted()) {
+        deaths += 1;
+        levelTime += 3.0;
+        runTime += 3.0;
+      }
       playTone(180, 0.16, "sawtooth", 0.09);
       resetLevel();
     }
 
     function nextLevel() {
+      if (completedLevels.size >= LEVELS.length) {
+        playTone(660, 0.25, "triangle", 0.1);
+        setState(STATE.WIN);
+        if (!runSubmitted) openLeaderboard(true);
+        return;
+      }
       if (levelIndex + 1 < LEVELS.length) {
         startLevel(levelIndex + 1);
       } else {
+        for (let idx = 0; idx < LEVELS.length; idx++) {
+          if (!completedLevels.has(idx)) {
+            startLevel(idx);
+            return;
+          }
+        }
         playTone(660, 0.25, "triangle", 0.1);
         setState(STATE.WIN);
+        if (!runSubmitted) openLeaderboard(true);
       }
     }
 
@@ -767,6 +977,12 @@
       if (keys.some(k => !k.taken)) return false;
       const g = level.goal;
       if (Math.hypot(pos[0] - g[0], pos[1] - g[1]) >= GOAL_R) return false;
+      if (!completedLevels.has(levelIndex)) {
+        completedLevels.add(levelIndex);
+        if (completedLevels.size === LEVELS.length && allDoneTime === null) {
+          allDoneTime = runTime;
+        }
+      }
       playTone(520, 0.18, "sine", 0.09);
       setState(STATE.COMPLETE);
       completeAt = nowMs;
@@ -867,6 +1083,12 @@
       lastClient = [e.clientX, e.clientY];
 
       if (state === STATE.MENU) {
+        if (pt[0] >= lbBtnRect.x && pt[0] <= lbBtnRect.x + lbBtnRect.w &&
+            pt[1] >= lbBtnRect.y && pt[1] <= lbBtnRect.y + lbBtnRect.h) {
+          playTone(520, 0.06, "sine", 0.05);
+          openLeaderboard();
+          return;
+        }
         if (pt[0] >= skinsBtnRect.x && pt[0] <= skinsBtnRect.x + skinsBtnRect.w &&
             pt[1] >= skinsBtnRect.y && pt[1] <= skinsBtnRect.y + skinsBtnRect.h) {
           playTone(520, 0.06, "sine", 0.05);
@@ -945,8 +1167,20 @@
     });
 
     window.addEventListener("keydown", (e) => {
+      if (lbOpen) {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          closeLeaderboard();
+        }
+        return;
+      }
       if (e.key === "Escape") {
         setState(STATE.MENU);
+        return;
+      }
+      if ((e.key === "l" || e.key === "L") && state !== STATE.PLAY) {
+        e.preventDefault();
+        openLeaderboard();
         return;
       }
       if (e.key === "f" || e.key === "F") {
@@ -982,6 +1216,317 @@
         }
       }
     });
+
+    const LOCAL_LB_KEY = "cursorio_local_leaderboard";
+    let lbOpen = false;
+    let lbMode = "api";
+    let lbEntries = [];
+    let runSubmitted = false;
+    let adminSecret = "";
+    try { adminSecret = sessionStorage.getItem("cursorio_admin_secret") || ""; } catch (err) {}
+    let adminUnlocked = false;
+    let confirmClear = false;
+
+    const lbBackdrop = document.getElementById("lbBackdrop");
+    const lbBadge = document.getElementById("lbBadge");
+    const lbSubmitBox = document.getElementById("lbSubmitBox");
+    const lbSubmitInfo = document.getElementById("lbSubmitInfo");
+    const lbNameInput = document.getElementById("lbNameInput");
+    const lbSubmitBtn = document.getElementById("lbSubmitBtn");
+    const lbMsg = document.getElementById("lbMsg");
+    const lbTableBody = document.getElementById("lbTableBody");
+    const lbAdminCol = document.getElementById("lbAdminCol");
+    const lbAdminLocked = document.getElementById("lbAdminLocked");
+    const lbAdminUnlocked = document.getElementById("lbAdminUnlocked");
+    const lbAdminForm = document.getElementById("lbAdminForm");
+    const lbAdminSecret = document.getElementById("lbAdminSecret");
+    const lbClearAll = document.getElementById("lbClearAll");
+
+    try {
+      const savedName = localStorage.getItem("cursorio_player_name");
+      if (savedName) lbNameInput.value = savedName;
+    } catch (err) {}
+
+    function setLbMsg(text, kind) {
+      lbMsg.textContent = text || "";
+      lbMsg.className = "lb-msg" + (kind ? " " + kind : "");
+    }
+
+    function sortLb(list) {
+      return [...list].sort((a, b) => {
+        if (a.time !== b.time) return a.time - b.time;
+        if (a.deaths !== b.deaths) return a.deaths - b.deaths;
+        return (a.createdAt || 0) - (b.createdAt || 0);
+      });
+    }
+
+    function loadLocalLb() {
+      try {
+        const raw = localStorage.getItem(LOCAL_LB_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? sortLb(parsed) : [];
+      } catch (err) {
+        return [];
+      }
+    }
+
+    function saveLocalLb(list) {
+      const sorted = sortLb(list).slice(0, 200);
+      try { localStorage.setItem(LOCAL_LB_KEY, JSON.stringify(sorted)); } catch (err) {}
+      return sorted;
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (ch) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[ch]));
+    }
+
+    function updateAdminUI() {
+      lbAdminCol.style.display = adminUnlocked ? "" : "none";
+      lbAdminLocked.style.display = adminUnlocked ? "none" : "flex";
+      lbAdminUnlocked.style.display = adminUnlocked ? "flex" : "none";
+      confirmClear = false;
+      lbClearAll.textContent = "Reset Leaderboard";
+    }
+
+    function updateSubmitUI() {
+      const canSubmit = completedLevels.size >= LEVELS.length && allDoneTime !== null && !runSubmitted;
+      lbSubmitBox.classList.toggle("show", canSubmit);
+      if (canSubmit) {
+        lbSubmitInfo.textContent = `All ${LEVELS.length} levels complete! Time: ${formatTime(allDoneTime)} | Deaths: ${deaths}`;
+      }
+    }
+
+    function renderLeaderboard() {
+      lbBadge.textContent = lbMode === "api" ? "Global (Live)" : "Local Mode";
+      lbBadge.classList.toggle("local", lbMode !== "api");
+      updateAdminUI();
+      updateSubmitUI();
+
+      if (!lbEntries.length) {
+        const cols = adminUnlocked ? 7 : 6;
+        lbTableBody.innerHTML = `<tr><td colspan="${cols}" class="lb-empty">No runs recorded yet. Beat all ${LEVELS.length} levels to claim #1!</td></tr>`;
+        return;
+      }
+
+      lbTableBody.innerHTML = lbEntries.map((entry, i) => {
+        const rank = i + 1;
+        const rankCls = rank <= 3 ? `lb-rank-${rank}` : "";
+        const dateStr = entry.createdAt ? new Date(entry.createdAt).toLocaleDateString() : "-";
+        const ctrlCell = adminUnlocked
+          ? `<td><button type="button" class="btn-sm btn-danger lb-del-btn" data-id="${escapeHtml(entry.id)}">Delete</button></td>`
+          : "";
+        return `<tr>
+          <td class="${rankCls}">#${rank}</td>
+          <td>${escapeHtml(entry.name)}</td>
+          <td><strong>${formatTime(Number(entry.time) || 0)}</strong></td>
+          <td>${Number(entry.deaths) || 0}</td>
+          <td>${escapeHtml(entry.skin || "Classic")}</td>
+          <td>${escapeHtml(dateStr)}</td>
+          ${ctrlCell}
+        </tr>`;
+      }).join("");
+    }
+
+    async function fetchLeaderboard() {
+      setLbMsg("Loading leaderboard...", "");
+      try {
+        const res = await fetch("/api/leaderboard", { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        lbMode = "api";
+        lbEntries = sortLb(data.entries || []);
+        setLbMsg("", "");
+      } catch (err) {
+        lbMode = "local";
+        lbEntries = loadLocalLb();
+        setLbMsg("Using local browser storage (connect Vercel + Upstash Redis for global scores).", "");
+      }
+      renderLeaderboard();
+    }
+
+    async function openLeaderboard(focusName = false) {
+      lbOpen = true;
+      if (document.pointerLockElement === canvas) {
+        try { document.exitPointerLock(); } catch (err) {}
+      }
+      lbBackdrop.classList.add("open");
+      updateSubmitUI();
+      renderLeaderboard();
+      await fetchLeaderboard();
+      if (focusName && lbSubmitBox.classList.contains("show")) {
+        lbNameInput.focus();
+      }
+    }
+
+    function closeLeaderboard() {
+      lbOpen = false;
+      confirmClear = false;
+      lbBackdrop.classList.remove("open");
+    }
+
+    async function submitLeaderboardRun() {
+      const name = lbNameInput.value.trim().slice(0, 20);
+      if (!name) {
+        setLbMsg("Please enter a player name.", "err");
+        lbNameInput.focus();
+        return;
+      }
+      if (allDoneTime === null || completedLevels.size < LEVELS.length) {
+        setLbMsg("Complete all 100 levels first.", "err");
+        return;
+      }
+      try { localStorage.setItem("cursorio_player_name", name); } catch (err) {}
+      lbSubmitBtn.disabled = true;
+      const payload = {
+        name,
+        time: Math.round(allDoneTime * 100) / 100,
+        deaths,
+        skin: SKINS[skinIndex].name
+      };
+      try {
+        if (lbMode === "api") {
+          const res = await fetch("/api/leaderboard", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "Submit failed.");
+          lbEntries = sortLb(data.entries || []);
+        } else {
+          const entry = {
+            ...payload,
+            id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+            createdAt: Date.now()
+          };
+          lbEntries = saveLocalLb([...loadLocalLb(), entry]);
+        }
+        runSubmitted = true;
+        setLbMsg("Run submitted to leaderboard!", "ok");
+      } catch (err) {
+        setLbMsg(err.message || "Could not submit run.", "err");
+      } finally {
+        lbSubmitBtn.disabled = false;
+        renderLeaderboard();
+      }
+    }
+
+    async function deleteLeaderboardRun(id) {
+      if (!id) return;
+      try {
+        if (lbMode === "api") {
+          const res = await fetch(`/api/leaderboard?id=${encodeURIComponent(id)}`, {
+            method: "DELETE",
+            headers: { "x-admin-secret": adminSecret }
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "Delete failed.");
+          lbEntries = sortLb(data.entries || []);
+        } else {
+          lbEntries = saveLocalLb(loadLocalLb().filter((e) => e.id !== id));
+        }
+        setLbMsg("Run deleted.", "ok");
+      } catch (err) {
+        setLbMsg(err.message || "Could not delete run.", "err");
+      }
+      renderLeaderboard();
+    }
+
+    async function clearLeaderboardRuns() {
+      if (!confirmClear) {
+        confirmClear = true;
+        lbClearAll.textContent = "Confirm Reset All?";
+        return;
+      }
+      try {
+        if (lbMode === "api") {
+          const res = await fetch("/api/leaderboard?action=clear", {
+            method: "DELETE",
+            headers: { "x-admin-secret": adminSecret }
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "Reset failed.");
+          lbEntries = [];
+        } else {
+          lbEntries = saveLocalLb([]);
+        }
+        setLbMsg("Leaderboard cleared.", "ok");
+      } catch (err) {
+        setLbMsg(err.message || "Could not clear leaderboard.", "err");
+      }
+      confirmClear = false;
+      renderLeaderboard();
+    }
+
+    async function unlockAdmin() {
+      const secret = lbAdminSecret.value.trim();
+      if (lbMode === "local") {
+        adminUnlocked = true;
+        setLbMsg("Local admin mode unlocked.", "ok");
+        renderLeaderboard();
+        return;
+      }
+      if (!secret) {
+        setLbMsg("Enter your Vercel ADMIN_SECRET.", "err");
+        return;
+      }
+      try {
+        const res = await fetch("/api/leaderboard?action=verify", {
+          method: "DELETE",
+          headers: { "x-admin-secret": secret }
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Invalid admin secret.");
+        adminSecret = secret;
+        adminUnlocked = true;
+        try { sessionStorage.setItem("cursorio_admin_secret", secret); } catch (err) {}
+        lbAdminSecret.value = "";
+        setLbMsg("Admin controls unlocked.", "ok");
+      } catch (err) {
+        setLbMsg(err.message || "Invalid admin secret.", "err");
+      }
+      renderLeaderboard();
+    }
+
+    document.getElementById("btnLeaderboard").addEventListener("click", () => openLeaderboard());
+    document.getElementById("lbCloseBtn").addEventListener("click", closeLeaderboard);
+    document.getElementById("lbRefreshBtn").addEventListener("click", fetchLeaderboard);
+    lbBackdrop.addEventListener("click", (e) => {
+      if (e.target === lbBackdrop) closeLeaderboard();
+    });
+    lbSubmitBtn.addEventListener("click", submitLeaderboardRun);
+    lbNameInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); submitLeaderboardRun(); }
+    });
+    lbTableBody.addEventListener("click", (e) => {
+      const btn = e.target.closest(".lb-del-btn");
+      if (btn) deleteLeaderboardRun(btn.getAttribute("data-id"));
+    });
+    document.getElementById("lbAdminToggle").addEventListener("click", () => {
+      if (lbMode === "local") {
+        unlockAdmin();
+      } else if (adminSecret) {
+        lbAdminSecret.value = adminSecret;
+        unlockAdmin();
+      } else {
+        lbAdminForm.style.display = lbAdminForm.style.display === "none" ? "inline-flex" : "none";
+        if (lbAdminForm.style.display !== "none") lbAdminSecret.focus();
+      }
+    });
+    document.getElementById("lbAdminUnlock").addEventListener("click", unlockAdmin);
+    lbAdminSecret.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); unlockAdmin(); }
+    });
+    document.getElementById("lbAdminLock").addEventListener("click", () => {
+      adminUnlocked = false;
+      adminSecret = "";
+      try { sessionStorage.removeItem("cursorio_admin_secret"); } catch (err) {}
+      setLbMsg("Admin controls locked.", "");
+      renderLeaderboard();
+    });
+    lbClearAll.addEventListener("click", clearLeaderboardRuns);
 
     document.getElementById("btnMenu").addEventListener("click", () => setState(STATE.MENU));
     document.getElementById("btnSkins").addEventListener("click", () => setState(state === STATE.SKINS ? STATE.MENU : STATE.SKINS));
@@ -1145,9 +1690,11 @@
       ctx.fillText("Cursor.io", WIDTH / 2, 82);
 
       ctx.font = "19px sans-serif";
-      ctx.fillStyle = win ? GREEN : GREY;
-      const line = win
-        ? `You finished all ${LEVELS.length} levels! Time: ${formatTime(runTime)}   Deaths: ${deaths} (+3s each)`
+      const allDone = win || completedLevels.size >= LEVELS.length;
+      ctx.fillStyle = allDone ? GREEN : GREY;
+      const finalT = allDoneTime !== null ? allDoneTime : runTime;
+      const line = allDone
+        ? `You finished all ${LEVELS.length} levels! Time: ${formatTime(finalT)}   Deaths: ${deaths} (+3s each)`
         : "Black = wall.  Red = back to start (+3s).  Amber = door.  Blue = jump.  Green = shield.";
       ctx.fillText(line, WIDTH / 2, 140);
 
@@ -1162,16 +1709,30 @@
       const compact = LEVELS.length > 56;
       for (const btn of menuButtons) {
         const lvl = LEVELS[btn.index];
+        const done = completedLevels.has(btn.index);
         const hover = mouseAbs[0] >= btn.x && mouseAbs[0] <= btn.x + btn.w &&
                       mouseAbs[1] >= btn.y && mouseAbs[1] <= btn.y + btn.h;
-        drawRoundRect(btn.x, btn.y, btn.w, btn.h, compact ? 9 : 12, hover ? BLACK : WHITE, BLACK, compact ? 2 : 3);
-        ctx.fillStyle = hover ? BG : BLACK;
+        const fillCol = done ? (hover ? GREEN : GREEN_SOFT) : (hover ? BLACK : WHITE);
+        const borderCol = done ? GREEN : BLACK;
+        const textCol = done ? (hover ? WHITE : BLACK) : (hover ? BG : BLACK);
+        const subCol = done ? (hover ? WHITE : "#206e3e") : (hover ? BG : GREY);
+        drawRoundRect(btn.x, btn.y, btn.w, btn.h, compact ? 9 : 12, fillCol, borderCol, compact ? 2 : 3);
+        ctx.fillStyle = textCol;
         ctx.font = compact ? "700 13px sans-serif" : "700 18px sans-serif";
         ctx.fillText(lvl.name, btn.x + btn.w / 2, btn.y + btn.h * 0.38);
-        ctx.fillStyle = hover ? BG : GREY;
+        ctx.fillStyle = subCol;
         ctx.font = compact ? "10px sans-serif" : "13px sans-serif";
         ctx.fillText(lvl.menu, btn.x + btn.w / 2, btn.y + btn.h * 0.74);
       }
+
+      const lhover = mouseAbs[0] >= lbBtnRect.x && mouseAbs[0] <= lbBtnRect.x + lbBtnRect.w &&
+                     mouseAbs[1] >= lbBtnRect.y && mouseAbs[1] <= lbBtnRect.y + lbBtnRect.h;
+      drawRoundRect(lbBtnRect.x, lbBtnRect.y, lbBtnRect.w, lbBtnRect.h, 10, lhover ? BLACK : WHITE, BLACK, 2);
+      ctx.fillStyle = lhover ? BG : BLACK;
+      ctx.font = "600 15px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("Leaderboard (L)", lbBtnRect.x + lbBtnRect.w / 2, lbBtnRect.y + lbBtnRect.h / 2);
 
       const shover = mouseAbs[0] >= skinsBtnRect.x && mouseAbs[0] <= skinsBtnRect.x + skinsBtnRect.w &&
                      mouseAbs[1] >= skinsBtnRect.y && mouseAbs[1] <= skinsBtnRect.y + skinsBtnRect.h;
@@ -1546,8 +2107,9 @@
       ctx.font = "19px sans-serif";
       ctx.fillText(`Deaths: ${deaths}`, PLAY.right, 52);
 
-      ctx.fillStyle = BLACK;
-      ctx.fillText(`Time: ${formatTime(levelTime)}  (Total: ${formatTime(runTime)})`, PLAY.right - 130, 52);
+      ctx.fillStyle = isCompleted() ? GREEN : BLACK;
+      const pauseNote = isCompleted() ? "  [Paused]" : "";
+      ctx.fillText(`Time: ${formatTime(levelTime)}  (Total: ${formatTime(runTime)})${pauseNote}`, PLAY.right - 130, 52);
       if (keys.length > 0) {
         const ktaken = keys.length - keysLeft;
         ctx.fillStyle = keysLeft === 0 ? GREEN : "#b4780a";
@@ -1601,16 +2163,17 @@
       drawRoundRect(px, py + 6, pw, ph, 16, "rgba(0,0,0,0.12)");
       drawRoundRect(px, py, pw, ph, 16, WHITE, BLACK, 3);
 
-      const last = levelIndex === LEVELS.length - 1;
+      const last = completedLevels.size >= LEVELS.length;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillStyle = BLACK;
       ctx.font = "700 30px sans-serif";
       ctx.fillText(last ? "All levels done!" : "Level complete", WIDTH / 2, py + 56);
 
+      const totalDisplay = (last && allDoneTime !== null) ? allDoneTime : runTime;
       ctx.fillStyle = GREEN;
       ctx.font = "19px sans-serif";
-      ctx.fillText(`Level time: ${formatTime(levelTime)}   |   Total: ${formatTime(runTime)}`, WIDTH / 2, py + 104);
+      ctx.fillText(`Level time: ${formatTime(levelTime)}   |   Total: ${formatTime(totalDisplay)} (${completedLevels.size}/${LEVELS.length})`, WIDTH / 2, py + 104);
 
       ctx.fillStyle = GREY;
       ctx.fillText(last ? "Click or press SPACE to finish" : "Click or press SPACE for the next level", WIDTH / 2, py + 148);
@@ -1640,7 +2203,7 @@
         drawSkins();
       } else if (state === STATE.PLAY) {
         const unlocked = !pointerLockBlocked && document.pointerLockElement !== canvas;
-        if (!unlocked) {
+        if (!unlocked && !isCompleted()) {
           levelTime += dt;
           runTime += dt;
         }
