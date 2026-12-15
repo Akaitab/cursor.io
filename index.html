@@ -217,19 +217,18 @@
     .lb-rank-2 { color: #d8dee9; font-weight: 700; }
     .lb-rank-3 { color: #e59d6c; font-weight: 700; }
     .lb-empty { padding: 26px; text-align: center; color: #9a9aa8; font-size: 13px; }
-    .lb-foot {
+    .lb-player-bar {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      padding: 12px 18px;
-      background: #1c1c21;
-      border-top: 1px solid #353540;
+      padding: 10px 12px;
+      background: #1c1c22;
+      border: 1px solid #353540;
+      border-radius: 10px;
     }
-    .lb-admin-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    button.btn-danger { background: #7a2626; border-color: #a63737; color: #fff; }
-    button.btn-danger:hover { background: #962f2f; }
+    .lb-player-label { font-size: 13px; color: #d5d5e0; font-weight: 600; }
     button.btn-sm { padding: 4px 8px; font-size: 12px; }
   </style>
 </head>
@@ -271,10 +270,16 @@
         </div>
       </div>
       <div class="lb-body">
+        <div class="lb-player-bar">
+          <span class="lb-player-label">Your Name</span>
+          <div class="lb-submit-form">
+            <input id="lbNameInput" class="lb-input" type="text" maxlength="20" placeholder="Enter your name" />
+            <button id="lbSaveNameBtn" type="button" class="btn-sm">Save Name</button>
+          </div>
+        </div>
         <div id="lbSubmitBox" class="lb-submit">
           <div id="lbSubmitInfo" class="lb-submit-info">All 100 levels complete!</div>
           <div class="lb-submit-form">
-            <input id="lbNameInput" class="lb-input" type="text" maxlength="20" placeholder="Your name" />
             <button id="lbSubmitBtn" type="button" class="accent">Submit Run</button>
           </div>
         </div>
@@ -289,25 +294,10 @@
                 <th>Deaths</th>
                 <th>Skin</th>
                 <th>Date</th>
-                <th id="lbAdminCol" style="display:none;">Control</th>
               </tr>
             </thead>
             <tbody id="lbTableBody"></tbody>
           </table>
-        </div>
-      </div>
-      <div class="lb-foot">
-        <div class="lb-admin-row" id="lbAdminLocked">
-          <button id="lbAdminToggle" type="button" class="btn-sm">Admin</button>
-          <span id="lbAdminForm" style="display:none; align-items:center; gap:6px;">
-            <input id="lbAdminSecret" class="lb-input" type="password" placeholder="Admin secret" />
-            <button id="lbAdminUnlock" type="button" class="btn-sm accent">Unlock</button>
-          </span>
-        </div>
-        <div class="lb-admin-row" id="lbAdminUnlocked" style="display:none;">
-          <span class="status-note" style="color:#6ee79c;">Admin Active</span>
-          <button id="lbClearAll" type="button" class="btn-sm btn-danger">Reset Leaderboard</button>
-          <button id="lbAdminLock" type="button" class="btn-sm">Lock</button>
         </div>
       </div>
     </div>
@@ -1218,34 +1208,36 @@
     });
 
     const LOCAL_LB_KEY = "cursorio_local_leaderboard";
+    const PLAYER_ID_KEY = "cursorio_player_id";
+    const PLAYER_NAME_KEY = "cursorio_player_name";
     let lbOpen = false;
     let lbMode = "api";
     let lbEntries = [];
     let runSubmitted = false;
-    let adminSecret = "";
-    try { adminSecret = sessionStorage.getItem("cursorio_admin_secret") || ""; } catch (err) {}
-    let adminUnlocked = false;
-    let confirmClear = false;
+    let playerId = "";
+    let savedPlayerName = "";
+    try {
+      playerId = localStorage.getItem(PLAYER_ID_KEY) || "";
+      if (!playerId) {
+        playerId = `p-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+        localStorage.setItem(PLAYER_ID_KEY, playerId);
+      }
+      savedPlayerName = localStorage.getItem(PLAYER_NAME_KEY) || "";
+    } catch (err) {
+      if (!playerId) playerId = `p-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    }
 
     const lbBackdrop = document.getElementById("lbBackdrop");
     const lbBadge = document.getElementById("lbBadge");
     const lbSubmitBox = document.getElementById("lbSubmitBox");
     const lbSubmitInfo = document.getElementById("lbSubmitInfo");
     const lbNameInput = document.getElementById("lbNameInput");
+    const lbSaveNameBtn = document.getElementById("lbSaveNameBtn");
     const lbSubmitBtn = document.getElementById("lbSubmitBtn");
     const lbMsg = document.getElementById("lbMsg");
     const lbTableBody = document.getElementById("lbTableBody");
-    const lbAdminCol = document.getElementById("lbAdminCol");
-    const lbAdminLocked = document.getElementById("lbAdminLocked");
-    const lbAdminUnlocked = document.getElementById("lbAdminUnlocked");
-    const lbAdminForm = document.getElementById("lbAdminForm");
-    const lbAdminSecret = document.getElementById("lbAdminSecret");
-    const lbClearAll = document.getElementById("lbClearAll");
 
-    try {
-      const savedName = localStorage.getItem("cursorio_player_name");
-      if (savedName) lbNameInput.value = savedName;
-    } catch (err) {}
+    if (savedPlayerName) lbNameInput.value = savedPlayerName;
 
     function setLbMsg(text, kind) {
       lbMsg.textContent = text || "";
@@ -1282,14 +1274,6 @@
       }[ch]));
     }
 
-    function updateAdminUI() {
-      lbAdminCol.style.display = adminUnlocked ? "" : "none";
-      lbAdminLocked.style.display = adminUnlocked ? "none" : "flex";
-      lbAdminUnlocked.style.display = adminUnlocked ? "flex" : "none";
-      confirmClear = false;
-      lbClearAll.textContent = "Reset Leaderboard";
-    }
-
     function updateSubmitUI() {
       const canSubmit = completedLevels.size >= LEVELS.length && allDoneTime !== null && !runSubmitted;
       lbSubmitBox.classList.toggle("show", canSubmit);
@@ -1301,12 +1285,10 @@
     function renderLeaderboard() {
       lbBadge.textContent = lbMode === "api" ? "Global (Live)" : "Local Mode";
       lbBadge.classList.toggle("local", lbMode !== "api");
-      updateAdminUI();
       updateSubmitUI();
 
       if (!lbEntries.length) {
-        const cols = adminUnlocked ? 7 : 6;
-        lbTableBody.innerHTML = `<tr><td colspan="${cols}" class="lb-empty">No runs recorded yet. Beat all ${LEVELS.length} levels to claim #1!</td></tr>`;
+        lbTableBody.innerHTML = `<tr><td colspan="6" class="lb-empty">No runs recorded yet. Beat all ${LEVELS.length} levels to claim #1!</td></tr>`;
         return;
       }
 
@@ -1314,19 +1296,64 @@
         const rank = i + 1;
         const rankCls = rank <= 3 ? `lb-rank-${rank}` : "";
         const dateStr = entry.createdAt ? new Date(entry.createdAt).toLocaleDateString() : "-";
-        const ctrlCell = adminUnlocked
-          ? `<td><button type="button" class="btn-sm btn-danger lb-del-btn" data-id="${escapeHtml(entry.id)}">Delete</button></td>`
-          : "";
+        const isMine = entry.playerId && entry.playerId === playerId;
+        const nameHtml = isMine ? `${escapeHtml(entry.name)} <span style="color:#6ee79c;font-size:11px;">(You)</span>` : escapeHtml(entry.name);
         return `<tr>
           <td class="${rankCls}">#${rank}</td>
-          <td>${escapeHtml(entry.name)}</td>
+          <td>${nameHtml}</td>
           <td><strong>${formatTime(Number(entry.time) || 0)}</strong></td>
           <td>${Number(entry.deaths) || 0}</td>
           <td>${escapeHtml(entry.skin || "Classic")}</td>
           <td>${escapeHtml(dateStr)}</td>
-          ${ctrlCell}
         </tr>`;
       }).join("");
+    }
+
+    async function syncNameChange(newName) {
+      const clean = newName.trim().slice(0, 20);
+      if (!clean) {
+        setLbMsg("Please enter a player name.", "err");
+        lbNameInput.focus();
+        return false;
+      }
+      const changed = clean !== savedPlayerName;
+      savedPlayerName = clean;
+      lbNameInput.value = clean;
+      try { localStorage.setItem(PLAYER_NAME_KEY, clean); } catch (err) {}
+
+      if (!changed) {
+        setLbMsg("Name saved.", "ok");
+        return true;
+      }
+
+      const hasRuns = lbEntries.some((e) => e.playerId && e.playerId === playerId);
+      if (!hasRuns) {
+        setLbMsg("Player name saved!", "ok");
+        return true;
+      }
+
+      try {
+        if (lbMode === "api") {
+          const res = await fetch("/api/leaderboard", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ playerId, name: clean })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "Could not update name.");
+          lbEntries = sortLb(data.entries || []);
+        } else {
+          const updated = loadLocalLb().map((item) =>
+            item.playerId === playerId ? { ...item, name: clean } : item
+          );
+          lbEntries = saveLocalLb(updated);
+        }
+        setLbMsg("Name updated on leaderboard!", "ok");
+        renderLeaderboard();
+      } catch (err) {
+        setLbMsg(err.message || "Could not update name on leaderboard.", "err");
+      }
+      return true;
     }
 
     async function fetchLeaderboard() {
@@ -1355,21 +1382,20 @@
       updateSubmitUI();
       renderLeaderboard();
       await fetchLeaderboard();
-      if (focusName && lbSubmitBox.classList.contains("show")) {
+      if (focusName && !savedPlayerName) {
         lbNameInput.focus();
       }
     }
 
     function closeLeaderboard() {
       lbOpen = false;
-      confirmClear = false;
       lbBackdrop.classList.remove("open");
     }
 
     async function submitLeaderboardRun() {
       const name = lbNameInput.value.trim().slice(0, 20);
       if (!name) {
-        setLbMsg("Please enter a player name.", "err");
+        setLbMsg("Please enter a player name first.", "err");
         lbNameInput.focus();
         return;
       }
@@ -1377,9 +1403,12 @@
         setLbMsg("Complete all 100 levels first.", "err");
         return;
       }
-      try { localStorage.setItem("cursorio_player_name", name); } catch (err) {}
+      if (name !== savedPlayerName) {
+        await syncNameChange(name);
+      }
       lbSubmitBtn.disabled = true;
       const payload = {
+        playerId,
         name,
         time: Math.round(allDoneTime * 100) / 100,
         deaths,
@@ -1413,120 +1442,20 @@
       }
     }
 
-    async function deleteLeaderboardRun(id) {
-      if (!id) return;
-      try {
-        if (lbMode === "api") {
-          const res = await fetch(`/api/leaderboard?id=${encodeURIComponent(id)}`, {
-            method: "DELETE",
-            headers: { "x-admin-secret": adminSecret }
-          });
-          const data = await res.json();
-          if (!res.ok) throw new Error(data.error || "Delete failed.");
-          lbEntries = sortLb(data.entries || []);
-        } else {
-          lbEntries = saveLocalLb(loadLocalLb().filter((e) => e.id !== id));
-        }
-        setLbMsg("Run deleted.", "ok");
-      } catch (err) {
-        setLbMsg(err.message || "Could not delete run.", "err");
-      }
-      renderLeaderboard();
-    }
-
-    async function clearLeaderboardRuns() {
-      if (!confirmClear) {
-        confirmClear = true;
-        lbClearAll.textContent = "Confirm Reset All?";
-        return;
-      }
-      try {
-        if (lbMode === "api") {
-          const res = await fetch("/api/leaderboard?action=clear", {
-            method: "DELETE",
-            headers: { "x-admin-secret": adminSecret }
-          });
-          const data = await res.json();
-          if (!res.ok) throw new Error(data.error || "Reset failed.");
-          lbEntries = [];
-        } else {
-          lbEntries = saveLocalLb([]);
-        }
-        setLbMsg("Leaderboard cleared.", "ok");
-      } catch (err) {
-        setLbMsg(err.message || "Could not clear leaderboard.", "err");
-      }
-      confirmClear = false;
-      renderLeaderboard();
-    }
-
-    async function unlockAdmin() {
-      const secret = lbAdminSecret.value.trim();
-      if (lbMode === "local") {
-        adminUnlocked = true;
-        setLbMsg("Local admin mode unlocked.", "ok");
-        renderLeaderboard();
-        return;
-      }
-      if (!secret) {
-        setLbMsg("Enter your Vercel ADMIN_SECRET.", "err");
-        return;
-      }
-      try {
-        const res = await fetch("/api/leaderboard?action=verify", {
-          method: "DELETE",
-          headers: { "x-admin-secret": secret }
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "Invalid admin secret.");
-        adminSecret = secret;
-        adminUnlocked = true;
-        try { sessionStorage.setItem("cursorio_admin_secret", secret); } catch (err) {}
-        lbAdminSecret.value = "";
-        setLbMsg("Admin controls unlocked.", "ok");
-      } catch (err) {
-        setLbMsg(err.message || "Invalid admin secret.", "err");
-      }
-      renderLeaderboard();
-    }
-
     document.getElementById("btnLeaderboard").addEventListener("click", () => openLeaderboard());
     document.getElementById("lbCloseBtn").addEventListener("click", closeLeaderboard);
     document.getElementById("lbRefreshBtn").addEventListener("click", fetchLeaderboard);
     lbBackdrop.addEventListener("click", (e) => {
       if (e.target === lbBackdrop) closeLeaderboard();
     });
+    lbSaveNameBtn.addEventListener("click", () => syncNameChange(lbNameInput.value));
     lbSubmitBtn.addEventListener("click", submitLeaderboardRun);
     lbNameInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") { e.preventDefault(); submitLeaderboardRun(); }
-    });
-    lbTableBody.addEventListener("click", (e) => {
-      const btn = e.target.closest(".lb-del-btn");
-      if (btn) deleteLeaderboardRun(btn.getAttribute("data-id"));
-    });
-    document.getElementById("lbAdminToggle").addEventListener("click", () => {
-      if (lbMode === "local") {
-        unlockAdmin();
-      } else if (adminSecret) {
-        lbAdminSecret.value = adminSecret;
-        unlockAdmin();
-      } else {
-        lbAdminForm.style.display = lbAdminForm.style.display === "none" ? "inline-flex" : "none";
-        if (lbAdminForm.style.display !== "none") lbAdminSecret.focus();
+      if (e.key === "Enter") {
+        e.preventDefault();
+        syncNameChange(lbNameInput.value);
       }
     });
-    document.getElementById("lbAdminUnlock").addEventListener("click", unlockAdmin);
-    lbAdminSecret.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") { e.preventDefault(); unlockAdmin(); }
-    });
-    document.getElementById("lbAdminLock").addEventListener("click", () => {
-      adminUnlocked = false;
-      adminSecret = "";
-      try { sessionStorage.removeItem("cursorio_admin_secret"); } catch (err) {}
-      setLbMsg("Admin controls locked.", "");
-      renderLeaderboard();
-    });
-    lbClearAll.addEventListener("click", clearLeaderboardRuns);
 
     document.getElementById("btnMenu").addEventListener("click", () => setState(STATE.MENU));
     document.getElementById("btnSkins").addEventListener("click", () => setState(state === STATE.SKINS ? STATE.MENU : STATE.SKINS));
