@@ -69,7 +69,7 @@ function parseBody(req) {
 
 module.exports = async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, x-admin-secret");
   res.setHeader("Cache-Control", "no-store");
 
@@ -93,6 +93,7 @@ module.exports = async function handler(req, res) {
     if (req.method === "POST") {
       const body = parseBody(req);
       const name = String(body.name || "").trim().slice(0, 20);
+      const playerId = String(body.playerId || "").trim().slice(0, 40);
       const time = Number(body.time);
       const deaths = Number.isFinite(Number(body.deaths)) ? Math.max(0, Math.floor(Number(body.deaths))) : 0;
       const skin = String(body.skin || "Classic").trim().slice(0, 24);
@@ -106,6 +107,7 @@ module.exports = async function handler(req, res) {
 
       const entry = {
         id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+        playerId,
         name,
         time: Math.round(time * 100) / 100,
         deaths,
@@ -116,6 +118,29 @@ module.exports = async function handler(req, res) {
       const existing = await loadEntries(cfg);
       const entries = await saveEntries(cfg, [...existing, entry]);
       return res.status(201).json({ ok: true, mode: "redis", entry, entries });
+    }
+
+    if (req.method === "PATCH") {
+      const body = parseBody(req);
+      const playerId = String(body.playerId || "").trim().slice(0, 40);
+      const name = String(body.name || "").trim().slice(0, 20);
+      if (!playerId) {
+        return res.status(400).json({ error: "playerId is required." });
+      }
+      if (!name) {
+        return res.status(400).json({ error: "Player name is required (1-20 characters)." });
+      }
+      const existing = await loadEntries(cfg);
+      let updatedCount = 0;
+      const updated = existing.map((item) => {
+        if (item.playerId && item.playerId === playerId) {
+          updatedCount += 1;
+          return { ...item, name };
+        }
+        return item;
+      });
+      const entries = updatedCount > 0 ? await saveEntries(cfg, updated) : existing;
+      return res.status(200).json({ ok: true, mode: "redis", updatedCount, entries });
     }
 
     if (req.method === "DELETE") {
