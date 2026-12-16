@@ -1855,6 +1855,22 @@
           ctx.stroke();
         }
 
+        // Radiating cosmic particle burst streaming outward from cursor
+        for (let pI = 0; pI < 18; pI++) {
+          const life = (t * (1.25 + (pI % 4) * 0.25) + pI * 0.19) % 1.0;
+          const ang = pI * (Math.PI * 2 / 18) + Math.sin(t * 1.5 + pI) * 0.25;
+          const dist = (6 + life * 27) * sc;
+          const px = x + Math.cos(ang) * dist;
+          const py = y + Math.sin(ang) * dist;
+          const alpha = (1.0 - life) * 0.95;
+          const pr = Math.max(0.7, (2.2 - life * 1.3) * sc);
+          const pcol = pI % 3 === 0 ? `rgba(0, 245, 255, ${alpha})` : (pI % 3 === 1 ? `rgba(232, 121, 249, ${alpha})` : `rgba(255, 224, 102, ${alpha})`);
+          ctx.fillStyle = `rgba(30, 15, 78, ${alpha * 0.85})`;
+          ctx.beginPath(); ctx.arc(px, py, pr + 0.7 * sc, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = pcol;
+          ctx.beginPath(); ctx.arc(px, py, pr, 0, Math.PI * 2); ctx.fill();
+        }
+
         // 3 orbiting bodies: cyan planet, BLACK HOLE, gold planet (back pass)
         const planets3d = [
           [21, 7.5, -0.45, 2.3, 0.0, "#00f5ff", 2.7, false],
@@ -2593,13 +2609,13 @@
       ctx.lineJoin = "round";
 
       ctx.strokeStyle = "rgba(88, 28, 135, 0.36)";
-      ctx.lineWidth = 22;
+      ctx.lineWidth = 13;
       ctx.beginPath();
       cosmosTrail.forEach(([tx, ty], i) => i === 0 ? ctx.moveTo(tx, ty) : ctx.lineTo(tx, ty));
       ctx.stroke();
 
       ctx.strokeStyle = "#0e0836";
-      ctx.lineWidth = 17.5;
+      ctx.lineWidth = 10.5;
       ctx.beginPath();
       cosmosTrail.forEach(([tx, ty], i) => i === 0 ? ctx.moveTo(tx, ty) : ctx.lineTo(tx, ty));
       ctx.stroke();
@@ -2612,23 +2628,21 @@
       grad.addColorStop(0.86, "#451885");
       grad.addColorStop(1.0, "#150e52");
       ctx.strokeStyle = grad;
-      ctx.lineWidth = 13.5;
+      ctx.lineWidth = 8;
       ctx.beginPath();
       cosmosTrail.forEach(([tx, ty], i) => i === 0 ? ctx.moveTo(tx, ty) : ctx.lineTo(tx, ty));
       ctx.stroke();
 
       for (let i = 0; i < cosmosTrail.length; i++) {
         const [tx, ty, tl, pid] = cosmosTrail[i];
+        if (pid % 3 !== 0) continue;
         const ratio = Math.max(0, Math.min(1, tl / 0.95));
-        for (let s = 0; s < 3; s++) {
-          const seed = pid * 13 + s * 19;
-          const ox = Math.sin(seed * 3.1) * 4.8;
-          const oy = Math.cos(seed * 2.3) * 4.8;
-          const sx = tx + ox, sy = ty + oy;
-          const r = seed % 5 === 0 ? 3.5 : (seed % 2 === 0 ? 2.6 : 1.9);
-          const col = s === 2 ? `rgba(186, 230, 253, ${ratio})` : `rgba(255, 255, 255, ${Math.min(1, ratio * 1.2)})`;
-          drawStarShape(sx, sy, r, col);
-        }
+        const seed = pid * 13 + 19;
+        const ox = Math.sin(seed * 3.1) * 2.8;
+        const oy = Math.cos(seed * 2.3) * 2.8;
+        const r = seed % 5 === 0 ? 2.6 : (seed % 2 === 0 ? 2.1 : 1.6);
+        const col = pid % 9 === 0 ? `rgba(186, 230, 253, ${ratio})` : `rgba(255, 255, 255, ${Math.min(1, ratio * 1.2)})`;
+        drawStarShape(tx + ox, ty + oy, r, col);
       }
 
       const bhTilts = [-0.28, -0.75, 0.72, -0.35, 0.25, 0.95, -0.32];
@@ -2637,7 +2651,7 @@
         if (isBhNode) {
           const ratio = Math.max(0.3, Math.min(1, tl / 0.95));
           const tilt = bhTilts[pid % bhTilts.length];
-          drawTrailBlackHole(tx, ty, 1.32, tilt, Math.min(1, ratio + 0.2));
+          drawTrailBlackHole(tx, ty, 0.88, tilt, Math.min(1, ratio + 0.2));
         }
       }
       ctx.restore();
