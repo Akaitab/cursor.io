@@ -3040,13 +3040,14 @@
         ctx.fillText(done ? "OK" : String(b.need - b.done), b.pos[0], b.pos[1]);
       }
 
-      if (SKINS[skinIndex].kind === "cosmos") {
+      const isCosmos = SKINS[skinIndex].kind === "cosmos";
+      if (isCosmos) {
         ctx.save();
         const dimGrad = ctx.createRadialGradient(pos[0], pos[1], 36, pos[0], pos[1], 460);
-        dimGrad.addColorStop(0, "rgba(10, 6, 26, 0.16)");
-        dimGrad.addColorStop(1, "rgba(8, 5, 22, 0.34)");
+        dimGrad.addColorStop(0, "rgba(6, 3, 20, 0.48)");
+        dimGrad.addColorStop(1, "rgba(4, 2, 14, 0.76)");
         ctx.fillStyle = dimGrad;
-        ctx.fillRect(PLAY.left, PLAY.top, PLAY.width, PLAY.height);
+        ctx.fillRect(0, 0, WIDTH, HEIGHT);
         ctx.restore();
       }
       const inMirror = mirrorOn && pos[0] > mirrorAxis;
@@ -3056,38 +3057,38 @@
       // HUD
       ctx.textBaseline = "top";
       ctx.textAlign = "left";
-      ctx.fillStyle = BLACK;
+      ctx.fillStyle = isCosmos ? "#f8fafc" : BLACK;
       ctx.font = "700 30px sans-serif";
       ctx.fillText(`${level.name}   (${levelIndex + 1}/${LEVELS.length})`, PLAY.left, 46);
 
-      ctx.fillStyle = GREY;
+      ctx.fillStyle = isCosmos ? "#cbd5e1" : GREY;
       ctx.font = "18px sans-serif";
       ctx.fillText(level.menu, PLAY.left, 88);
 
       ctx.textBaseline = "middle";
       ctx.textAlign = "center";
-      ctx.fillStyle = isCompleted() ? GREEN : BLACK;
+      ctx.fillStyle = isCompleted() ? (isCosmos ? "#4ade80" : GREEN) : (isCosmos ? "#f8fafc" : BLACK);
       ctx.font = "19px sans-serif";
       const pauseNote = isCompleted() ? "  [Paused]" : "";
       ctx.fillText(`Time: ${formatTime(levelTime)}  (Total: ${formatTime(runTime)})${pauseNote}`, WIDTH / 2, 58);
 
       ctx.textBaseline = "top";
       ctx.textAlign = "right";
-      ctx.fillStyle = RED;
+      ctx.fillStyle = isCosmos ? "#ff6b6b" : RED;
       ctx.font = "19px sans-serif";
       ctx.fillText(`Deaths: ${deaths}`, PLAY.right, 48);
 
       if (keys.length > 0) {
         const ktaken = keys.length - keysLeft;
         ctx.textAlign = "right";
-        ctx.fillStyle = keysLeft === 0 ? GREEN : "#b4780a";
+        ctx.fillStyle = keysLeft === 0 ? (isCosmos ? "#4ade80" : GREEN) : (isCosmos ? "#fbbf24" : "#b4780a");
         ctx.font = "19px sans-serif";
         ctx.fillText(`Keys: ${ktaken}/${keys.length}`, PLAY.right, 88);
       }
 
       ctx.textBaseline = "middle";
       ctx.textAlign = "center";
-      ctx.fillStyle = holding ? BLUE : (shield ? GREEN : GREY);
+      ctx.fillStyle = holding ? (isCosmos ? "#38bdf8" : BLUE) : (shield ? (isCosmos ? "#4ade80" : GREEN) : (isCosmos ? "#cbd5e1" : GREY));
       ctx.font = holding ? "16px sans-serif" : "19px sans-serif";
       const lockHint = document.pointerLockElement === canvas ? "" : "Click canvas to lock cursor   ";
       let keysText = lockHint + (mirrorOn ? "F2/M mirror   " : "") + "ESC menu   R restart";
