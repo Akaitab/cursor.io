@@ -2787,25 +2787,41 @@
             }
           }
         }
-        // Buttons: distance-scaled edge reflection facing the orb
+        // Buttons: strong amber/green reflection when lit + crisp legible count/OK text
         if (extras.buttons) {
           for (const b of extras.buttons) {
             if (!activeInWorld(b.world)) continue;
             const bx = b.pos[0], by = b.pos[1];
             const bd = Math.hypot(cx - bx, cy - by);
-            if (bd > 320) continue;
-            const refl = Math.min(0.92, 1.3 * cosmosFalloff(Math.max(0, bd - BUTTON_SIZE * 0.5), 320));
-            if (refl > 0.04) {
-              const size = BUTTON_SIZE + (b.pulse > 0 ? 4 : 0);
-              const hs = size * 0.5;
+            const done = extras.doors && extras.doors[b.door] && extras.doors[b.door].open;
+            const refl = bd <= 540 ? Math.min(1.0, 2.3 * cosmosFalloff(Math.max(0, bd - BUTTON_SIZE * 0.5), 540)) : 0;
+            const size = BUTTON_SIZE + (b.pulse > 0 ? 4 : 0);
+            const hs = size * 0.5;
+            if (refl > 0.03) {
+              ctx.save();
+              ctx.globalCompositeOperation = "lighter";
+              const bGrad = ctx.createRadialGradient(bx, by, 2, bx, by, hs + 16);
+              if (done) {
+                bGrad.addColorStop(0, `rgba(170, 255, 200, ${(refl * 0.85).toFixed(3)})`);
+                bGrad.addColorStop(0.45, `rgba(45, 235, 115, ${(refl * 0.78).toFixed(3)})`);
+                bGrad.addColorStop(1, "rgba(20, 180, 80, 0)");
+              } else {
+                bGrad.addColorStop(0, `rgba(255, 240, 165, ${(refl * 0.85).toFixed(3)})`);
+                bGrad.addColorStop(0.45, `rgba(255, 190, 45, ${(refl * 0.78).toFixed(3)})`);
+                bGrad.addColorStop(1, "rgba(220, 130, 15, 0)");
+              }
+              ctx.fillStyle = bGrad;
+              ctx.beginPath(); ctx.arc(bx, by, hs + 16, 0, Math.PI * 2); ctx.fill();
+              ctx.restore();
+
               const bEdges = [
                 [[bx - hs, by - hs], [bx + hs, by - hs], 0, -1],
                 [[bx + hs, by - hs], [bx + hs, by + hs], 1, 0],
                 [[bx + hs, by + hs], [bx - hs, by + hs], 0, 1],
                 [[bx - hs, by + hs], [bx - hs, by - hs], -1, 0]
               ];
-              ctx.strokeStyle = `rgba(255, 225, 255, ${refl.toFixed(3)})`;
-              ctx.lineWidth = 2.4;
+              ctx.strokeStyle = done ? `rgba(160, 255, 195, ${refl.toFixed(3)})` : `rgba(255, 230, 130, ${refl.toFixed(3)})`;
+              ctx.lineWidth = 2.8;
               ctx.lineCap = "round";
               for (const [p1, p2, nx, ny] of bEdges) {
                 if ((cx - bx) * nx + (cy - by) * ny > 0) {
@@ -2813,6 +2829,45 @@
                 }
               }
             }
+            // Crisp readable button text on top of dim/light layers
+            const tAlpha = Math.max(0.65, Math.min(1.0, 0.55 + refl * 0.45));
+            const label = done ? "OK" : String(b.need - b.done);
+            ctx.save();
+            ctx.font = "700 20px sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.lineJoin = "round";
+            ctx.strokeStyle = `rgba(12, 8, 22, ${tAlpha.toFixed(3)})`;
+            ctx.lineWidth = 4;
+            ctx.strokeText(label, bx, by);
+            ctx.fillStyle = done ? `rgba(134, 239, 172, ${tAlpha.toFixed(3)})` : `rgba(255, 240, 190, ${tAlpha.toFixed(3)})`;
+            ctx.fillText(label, bx, by);
+            ctx.restore();
+          }
+        }
+        // Open doors: keep countdown timer bar and seconds label crisp and visible
+        if (extras.doors) {
+          const nowT = extras.nowMs || performance.now();
+          for (const d of extras.doors) {
+            if (!d.open || !activeInWorld(d.world)) continue;
+            const mx = (d.seg[0][0] + d.seg[1][0]) / 2;
+            const my = (d.seg[0][1] + d.seg[1][1]) / 2;
+            const left = Math.max(0, (d.until - nowT) / 1000);
+            const frac = d.time ? left / d.time : 0;
+            drawRoundRect(mx - 30, my - 10, 60, 8, 4, "rgba(254, 243, 199, 0.35)");
+            drawRoundRect(mx - 30, my - 10, 60 * frac, 8, 4, "#4ade80");
+            const txt = left.toFixed(1) + "s";
+            ctx.save();
+            ctx.font = "700 15px sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.lineJoin = "round";
+            ctx.strokeStyle = "rgba(8, 5, 16, 0.92)";
+            ctx.lineWidth = 4;
+            ctx.strokeText(txt, mx, my - 24);
+            ctx.fillStyle = "#f8fafc";
+            ctx.fillText(txt, mx, my - 24);
+            ctx.restore();
           }
         }
         // Orbs: intense Total Internal Reflection (TIR) — dark in far shadow, flares brilliantly when lit
@@ -3586,7 +3641,7 @@
         const gInfo = (!(mirrorOn && playerWorld() === 1)) ? [level.goal[0], level.goal[1], GOAL_R] : null;
         const activeLasers = laserSegments(nowMs);
         drawCosmosDim(pos[0], pos[1], visSegs, rimSegs, gInfo, liveHazards, {
-          orbs, bullets, guns, buttons, doors, keys, lasers: activeLasers
+          orbs, bullets, guns, buttons, doors, keys, lasers: activeLasers, nowMs
         });
       }
       const inMirror = mirrorOn && pos[0] > mirrorAxis;
