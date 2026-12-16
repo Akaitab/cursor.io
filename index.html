@@ -597,8 +597,8 @@
       { id: "turret", name: "Turret", kind: "turret", secret: true, unlockText: "Beat Lv 51-60" },
       { id: "green_orb", name: "Green Orb", kind: "green_orb", secret: true, unlockText: "Beat Lv 61-70" },
       { id: "gold_key", name: "Gold Key", kind: "gold_key", secret: true, unlockText: "Beat Lv 81-90" },
-      { id: "phoenix", name: "Phoenix", kind: "phoenix", secret: true, unlockText: "Beat 100 levels" },
-      { id: "abyss", name: "Abyss", kind: "abyss", secret: true, unlockText: "Die 500 times" }
+      { id: "abyss", name: "Abyss", kind: "abyss", secret: true, unlockText: "Die 500 times" },
+      { id: "phoenix", name: "Phoenix", kind: "phoenix", secret: true, unlockText: "Beat 100 levels" }
     ];
     const PHOENIX_UNLOCK_KEY = "cursorio_phoenix_unlocked";
     const UNLOCKED_SKINS_KEY = "cursorio_unlocked_skins";
@@ -1927,32 +1927,67 @@
         return;
       }
       if (kind === "phoenix") {
-        const pulse = 1.0 + 0.12 * Math.sin(elapsed * 9.0);
-        ctx.fillStyle = "rgba(255, 110, 24, 0.22)";
-        ctx.beginPath(); ctx.arc(x, y, 18 * pulse, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "rgba(255, 200, 40, 0.34)";
-        ctx.beginPath(); ctx.arc(x, y, 12 * pulse, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "#e23418";
+        const pulse = 1.0 + 0.14 * Math.sin(elapsed * 9.0);
+        ctx.fillStyle = "rgba(255, 96, 20, 0.24)";
+        ctx.beginPath(); ctx.arc(x, y, 19 * pulse, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "rgba(255, 210, 48, 0.36)";
+        ctx.beginPath(); ctx.arc(x, y, 13 * pulse, 0, Math.PI * 2); ctx.fill();
+        // Swept layered flame wings
+        ctx.fillStyle = "#da2c14";
+        ctx.strokeStyle = "#82160a";
+        ctx.lineWidth = 1.3;
         ctx.beginPath();
-        ctx.moveTo(x, y + 2); ctx.lineTo(x - 15, y - 5); ctx.lineTo(x - 11, y + 3);
-        ctx.lineTo(x - 14, y + 9); ctx.lineTo(x - 3, y + 6); ctx.closePath(); ctx.fill();
+        ctx.moveTo(x, y + 1); ctx.lineTo(x - 17, y - 8); ctx.lineTo(x - 12, y + 1);
+        ctx.lineTo(x - 16, y + 8); ctx.lineTo(x - 4, y + 5); ctx.closePath();
+        ctx.fill(); ctx.stroke();
         ctx.beginPath();
-        ctx.moveTo(x, y + 2); ctx.lineTo(x + 15, y - 5); ctx.lineTo(x + 11, y + 3);
-        ctx.lineTo(x + 14, y + 9); ctx.lineTo(x + 3, y + 6); ctx.closePath(); ctx.fill();
+        ctx.moveTo(x, y + 1); ctx.lineTo(x + 17, y - 8); ctx.lineTo(x + 12, y + 1);
+        ctx.lineTo(x + 16, y + 8); ctx.lineTo(x + 4, y + 5); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#ffc42c";
+        ctx.beginPath();
+        ctx.moveTo(x - 2, y + 1); ctx.lineTo(x - 12, y - 5); ctx.lineTo(x - 9, y + 2);
+        ctx.lineTo(x - 5, y + 4); ctx.closePath(); ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(x + 2, y + 1); ctx.lineTo(x + 12, y - 5); ctx.lineTo(x + 9, y + 2);
+        ctx.lineTo(x + 5, y + 4); ctx.closePath(); ctx.fill();
+        // Animated triple flame tail
         const wag = 2 * Math.sin(elapsed * 14.0);
-        ctx.fillStyle = "#f8801c";
+        ctx.fillStyle = "#f67616";
+        ctx.strokeStyle = "#8c1c0c";
         ctx.beginPath();
-        ctx.moveTo(x - 4, y + 4); ctx.lineTo(x, y + 16 + wag); ctx.lineTo(x + 4, y + 4);
+        ctx.moveTo(x - 5, y + 4); ctx.lineTo(x - 3, y + 13 - wag); ctx.lineTo(x, y + 17 + wag);
+        ctx.lineTo(x + 3, y + 13 - wag); ctx.lineTo(x + 5, y + 4); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#ffe45c";
+        ctx.beginPath();
+        ctx.moveTo(x - 2, y + 5); ctx.lineTo(x, y + 13 + wag); ctx.lineTo(x + 2, y + 5);
         ctx.closePath(); ctx.fill();
+        // Triple-plume golden crown crest
         ctx.fillStyle = "#ffd638";
+        ctx.strokeStyle = "#94220c";
         ctx.beginPath();
-        ctx.moveTo(x - 4, y - 4); ctx.lineTo(x, y - 13); ctx.lineTo(x + 4, y - 4);
-        ctx.closePath(); ctx.fill();
+        ctx.moveTo(x - 5, y - 3); ctx.lineTo(x - 4, y - 10); ctx.lineTo(x - 2, y - 6);
+        ctx.lineTo(x, y - 14); ctx.lineTo(x + 2, y - 6); ctx.lineTo(x + 4, y - 10);
+        ctx.lineTo(x + 5, y - 3); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        // Blazing diamond emblem core + rising ember sparks
         ctx.fillStyle = "#ffa624";
-        ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = "#8c1e0c"; ctx.lineWidth = 1.5; ctx.stroke();
-        ctx.fillStyle = "#fff6b2";
-        ctx.beginPath(); ctx.arc(x, y - 1, 3, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#8c1e0c";
+        ctx.beginPath();
+        ctx.moveTo(x, y - 6); ctx.lineTo(x + 5, y); ctx.lineTo(x, y + 6); ctx.lineTo(x - 5, y);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#fff8c4";
+        ctx.beginPath();
+        ctx.moveTo(x, y - 3); ctx.lineTo(x + 2, y); ctx.lineTo(x, y + 3); ctx.lineTo(x - 2, y);
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#ffe260";
+        for (let i = 0; i < 2; i++) {
+          const spY = y - 8 - ((elapsed * 18 + i * 7) % 10);
+          const spX = x + (i === 0 ? -7 : 7) + Math.sin(elapsed * 6 + i) * 2;
+          ctx.beginPath(); ctx.arc(spX, spY, 1.3, 0, Math.PI * 2); ctx.fill();
+        }
         return;
       }
       if (kind === "pokeball") {
