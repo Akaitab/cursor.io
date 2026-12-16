@@ -284,10 +284,39 @@ module.exports = async function handler(req, res) {
         createdAt: Date.now(),
       };
 
+      const prevMine = playerId ? existing.filter((item) => item.playerId && item.playerId === playerId) : [];
+      if (prevMine.length > 0) {
+        const bestPrev = sortEntries(prevMine)[0];
+        const isBetter =
+          entry.time < bestPrev.time ||
+          (entry.time === bestPrev.time && entry.deaths < bestPrev.deaths);
+        const others = existing.filter((item) => !item.playerId || item.playerId !== playerId);
+        if (!isBetter) {
+          const kept = { ...bestPrev, name };
+          const entries = await saveEntries(cfg, [...others, kept]);
+          return res.status(200).json({
+            ok: true,
+            mode: "redis",
+            improved: false,
+            entry: sanitizePublicEntries([kept], playerId)[0],
+            entries: sanitizePublicEntries(entries, playerId),
+          });
+        }
+        const entries = await saveEntries(cfg, [...others, entry]);
+        return res.status(200).json({
+          ok: true,
+          mode: "redis",
+          improved: true,
+          entry: sanitizePublicEntries([entry], playerId)[0],
+          entries: sanitizePublicEntries(entries, playerId),
+        });
+      }
+
       const entries = await saveEntries(cfg, [...existing, entry]);
       return res.status(201).json({
         ok: true,
         mode: "redis",
+        improved: true,
         entry: sanitizePublicEntries([entry], playerId)[0],
         entries: sanitizePublicEntries(entries, playerId),
       });
