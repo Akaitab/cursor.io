@@ -612,9 +612,8 @@
     let ultimateCompletions = 0;
     let ultimateUnlocked = false;
     let cosmosTrail = [];
-    let cosmosTrailSeq = 0;
-    let cosmosTrailDist = 0;
-    let lastCosmosTrailPt = null;
+    let cosmosTrailGapNext = false;
+    let cosmosTrailSuppressUntil = 0;
     function allBaseSkinsUnlocked() {
       return SKINS.every(s => s.ultimate || isSkinUnlocked(s));
     }
@@ -970,7 +969,7 @@
     }
 
     function startLevel(idx) {
-      cosmosTrail = []; lastCosmosTrailPt = null;
+      cosmosTrail = []; cosmosTrailGapNext = true; cosmosTrailSuppressUntil = performance.now() + 120;
       if (!runToken && typeof ensureRunToken === "function") ensureRunToken();
       levelIndex = idx;
       level = LEVELS[idx];
@@ -1041,6 +1040,7 @@
     }
 
     function resetLevel() {
+      cosmosTrail = []; cosmosTrailGapNext = true; cosmosTrailSuppressUntil = performance.now() + 120;
       flash = 0.35;
       disabledHazards = {};
       for (const b of blinkers) b.disabledUntil = 0;
@@ -1177,6 +1177,7 @@
       if (!res.moved) return;
       if (live.some(h => hitsSegment(res.pos[0], res.pos[1], h, TIP_R + HAZARD_W / 2))) return;
       pos = res.pos;
+      cosmosTrailGapNext = true;
       holding = false;
       pendingDelta = [0, 0];
       playTone(760, 0.1, "triangle", 0.08);
@@ -1196,6 +1197,7 @@
       for (const w of gunWallsFor(destWorld)) destWalls.push(w);
       if (destWalls.some(w => hitsSegment(tx, ty, w, TIP_R + WALL_W / 2))) return;
       pos = [tx, ty];
+      cosmosTrailGapNext = true;
       pendingDelta = [0, 0];
       walls = allWalls();
       const now = performance.now();
@@ -3152,15 +3154,16 @@
         if (b.pulse > 0) b.pulse = Math.max(0, b.pulse - dt);
       }
       if (SKINS[skinIndex].kind === "cosmos") {
-        const tx = (state === STATE.PLAY) ? pos[0] : mouseAbs[0];
-        const ty = (state === STATE.PLAY) ? pos[1] : mouseAbs[1];
-        const jumped = lastCosmosTrailPt ? (Math.hypot(tx - lastCosmosTrailPt[0], ty - lastCosmosTrailPt[1]) > 65) : false;
-        cosmosTrail.push([tx, ty, 0.95, jumped]);
-        lastCosmosTrailPt = [tx, ty];
-        if (cosmosTrail.length > 48) cosmosTrail = cosmosTrail.slice(-48);
-      } else if (cosmosTrail.length > 0 || lastCosmosTrailPt !== null) {
+        if (nowMs >= cosmosTrailSuppressUntil) {
+          const tx = (state === STATE.PLAY) ? pos[0] : mouseAbs[0];
+          const ty = (state === STATE.PLAY) ? pos[1] : mouseAbs[1];
+          cosmosTrail.push([tx, ty, 0.95, cosmosTrailGapNext]);
+          cosmosTrailGapNext = false;
+          if (cosmosTrail.length > 48) cosmosTrail = cosmosTrail.slice(-48);
+        }
+      } else if (cosmosTrail.length > 0) {
         cosmosTrail = [];
-        lastCosmosTrailPt = null;
+        cosmosTrailGapNext = false;
       }
       cosmosTrail = cosmosTrail.map(([tx, ty, tl, gap]) => [tx, ty, tl - dt, gap]).filter(([, , tl]) => tl > 0);
 
