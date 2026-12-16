@@ -615,11 +615,17 @@
     let cosmosTrailGapNext = false;
     let cosmosTrailSuppressUntil = 0;
     let cosmosVx = 0, cosmosVy = 0;
+    let cosmosRingBuf = [];
+    let cosmosLightCanvas = null;
+    let cosmosLightCtx = null;
     function allBaseSkinsUnlocked() {
       return SKINS.every(s => s.ultimate || isSkinUnlocked(s));
     }
     function isSkinUnlocked(skin) {
-      return true;
+      if (!skin.secret) return true;
+      if (skin.ultimate) return ultimateUnlocked || unlockedSkins.has("cosmos");
+      if (skin.id === "phoenix") return phoenixUnlocked || unlockedSkins.has("phoenix");
+      return unlockedSkins.has(skin.id);
     }
     function saveSkinUnlocks() {
       try {
@@ -1835,35 +1841,57 @@
       if (kind === "cosmos") {
         const sc = scale;
         const t = elapsed;
-        const pulse = 1.0 + 0.075 * Math.sin(t * 15.0) + 0.025 * Math.cos(t * 24.0);
+        const pulse = 1.0 + 0.055 * Math.sin(t * 16.0) + 0.020 * Math.cos(t * 27.0);
 
-        // Velocity-driven light smear & orb motion-blur afterimages
+        // Strong directional motion blur directly proportional to cursor speed
         const mSpd = Math.hypot(cosmosVx, cosmosVy);
-        if (sc === 1 && mSpd > 1.2) {
+        if (sc === 1 && mSpd > 0.6) {
           const ux = cosmosVx / mSpd, uy = cosmosVy / mSpd;
-          const blurDist = Math.min(34, mSpd * 1.45);
+          const blurDist = Math.min(96, mSpd * 2.75);
+          const spdFactor = Math.min(1.0, mSpd / 28.0);
           ctx.save();
           ctx.globalCompositeOperation = "lighter";
+
+          // Stretched additive light-smear wake
+          ctx.save();
           ctx.translate(x - ux * blurDist * 0.45, y - uy * blurDist * 0.45);
           ctx.rotate(Math.atan2(uy, ux));
-          ctx.scale(1 + Math.min(0.45, blurDist / 24), 1 - Math.min(0.22, blurDist / 120));
-          const wakeGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, 34);
-          wakeGrad.addColorStop(0, "rgba(232, 121, 249, 0.34)");
-          wakeGrad.addColorStop(0.55, "rgba(168, 85, 247, 0.18)");
+          ctx.scale(1 + Math.min(1.4, mSpd * 0.055), Math.max(0.62, 1 - mSpd * 0.014));
+          const wakeGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, 36);
+          wakeGrad.addColorStop(0, `rgba(245, 175, 255, ${(0.28 + 0.24 * spdFactor).toFixed(3)})`);
+          wakeGrad.addColorStop(0.55, `rgba(176, 72, 255, ${(0.18 + 0.18 * spdFactor).toFixed(3)})`);
           wakeGrad.addColorStop(1, "rgba(126, 34, 206, 0)");
           ctx.fillStyle = wakeGrad;
-          ctx.beginPath(); ctx.arc(0, 0, 34, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(0, 0, 36, 0, Math.PI * 2); ctx.fill();
           ctx.restore();
 
-          for (let gI = 3; gI >= 0; gI--) {
-            const frac = (gI + 1) / 4;
+          // Continuous tapered core-blur beam so fast flicks never gap
+          const bx = x - ux * blurDist, by = y - uy * blurDist;
+          const beamGrad = ctx.createLinearGradient(bx, by, x, y);
+          beamGrad.addColorStop(0, "rgba(168, 65, 255, 0)");
+          beamGrad.addColorStop(0.55, `rgba(216, 120, 255, ${(0.22 + 0.28 * spdFactor).toFixed(3)})`);
+          beamGrad.addColorStop(1, `rgba(255, 235, 255, ${(0.35 + 0.40 * spdFactor).toFixed(3)})`);
+          ctx.strokeStyle = beamGrad;
+          ctx.lineWidth = 10 + 16 * spdFactor;
+          ctx.lineCap = "round";
+          ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(x, y); ctx.stroke();
+
+          // 9 overlapping directional orb afterimages
+          for (let gI = 8; gI >= 0; gI--) {
+            const frac = (gI + 1) / 9;
             const gx = x - ux * blurDist * frac;
             const gy = y - uy * blurDist * frac;
-            const gr = 19.5 * (1 - 0.12 * gI);
-            const ga = 0.22 - 0.045 * gI;
-            ctx.fillStyle = `rgba(232, 121, 249, ${ga * 0.65})`;
+            const gr = 19.5 * (1 - 0.055 * gI);
+            const ga = (0.18 + 0.16 * spdFactor) * (1 - frac * 0.82);
+            ctx.fillStyle = `rgba(232, 121, 249, ${ga.toFixed(3)})`;
             ctx.beginPath(); ctx.arc(gx, gy, gr, 0, Math.PI * 2); ctx.fill();
+            if (gI < 5) {
+              ctx.strokeStyle = `rgba(255, 220, 255, ${(ga * 0.85).toFixed(3)})`;
+              ctx.lineWidth = 1.3;
+              ctx.beginPath(); ctx.arc(gx, gy, gr, 0, Math.PI * 2); ctx.stroke();
+            }
           }
+          ctx.restore();
         }
 
         // Gentle high-frequency 5-10% pulsing outer halo & slowly rotating light flares
@@ -1969,26 +1997,26 @@
           }
         });
 
-        // Swept cosmic nebula wings (Preview 3: rich dark-violet wings + larger stars)
-        const wl = [[x, y + 1 * sc], [x - 22 * sc, y - 11 * sc], [x - 15 * sc, y + 1 * sc], [x - 19 * sc, y + 10 * sc], [x - 4 * sc, y + 6 * sc]];
-        const wr = [[x, y + 1 * sc], [x + 22 * sc, y - 11 * sc], [x + 15 * sc, y + 1 * sc], [x + 19 * sc, y + 10 * sc], [x + 4 * sc, y + 6 * sc]];
+        // Swept cosmic nebula wings (slightly larger & brighter to pop against the light)
+        const wl = [[x, y + 1 * sc], [x - 27 * sc, y - 14 * sc], [x - 18 * sc, y + 1.5 * sc], [x - 23.5 * sc, y + 12.5 * sc], [x - 5 * sc, y + 7.5 * sc]];
+        const wr = [[x, y + 1 * sc], [x + 27 * sc, y - 14 * sc], [x + 18 * sc, y + 1.5 * sc], [x + 23.5 * sc, y + 12.5 * sc], [x + 5 * sc, y + 7.5 * sc]];
         for (const wing of [wl, wr]) {
-          ctx.fillStyle = "#2a1268";
+          ctx.fillStyle = "#4c1d95";
           ctx.beginPath();
           wing.forEach((p, idx) => idx === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]));
           ctx.closePath(); ctx.fill();
-          ctx.strokeStyle = "#00f5ff"; ctx.lineWidth = Math.max(1, 1.6 * sc); ctx.stroke();
+          ctx.strokeStyle = "#55ffff"; ctx.lineWidth = Math.max(1.2, 1.8 * sc); ctx.stroke();
         }
-        const il = [[x - 2 * sc, y + 1 * sc], [x - 16 * sc, y - 7 * sc], [x - 11 * sc, y + 2 * sc], [x - 13 * sc, y + 7 * sc], [x - 4 * sc, y + 4 * sc]];
-        const ir = [[x + 2 * sc, y + 1 * sc], [x + 16 * sc, y - 7 * sc], [x + 11 * sc, y + 2 * sc], [x + 13 * sc, y + 7 * sc], [x + 4 * sc, y + 4 * sc]];
+        const il = [[x - 2.5 * sc, y + 1 * sc], [x - 19.5 * sc, y - 9 * sc], [x - 13.5 * sc, y + 2.5 * sc], [x - 16 * sc, y + 9 * sc], [x - 5 * sc, y + 5 * sc]];
+        const ir = [[x + 2.5 * sc, y + 1 * sc], [x + 19.5 * sc, y - 9 * sc], [x + 13.5 * sc, y + 2.5 * sc], [x + 16 * sc, y + 9 * sc], [x + 5 * sc, y + 5 * sc]];
         for (const feather of [il, ir]) {
-          ctx.fillStyle = "#58149b";
+          ctx.fillStyle = "#9333ea";
           ctx.beginPath();
           feather.forEach((p, idx) => idx === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]));
           ctx.closePath(); ctx.fill();
-          ctx.strokeStyle = "#ff00cc"; ctx.lineWidth = Math.max(1, 1.2 * sc); ctx.stroke();
+          ctx.strokeStyle = "#ff4de6"; ctx.lineWidth = Math.max(1.1, 1.4 * sc); ctx.stroke();
         }
-        const wingStars = [[-17, -8], [-11, -3], [-14, 5], [-7, 2], [-16, 8]];
+        const wingStars = [[-21, -10], [-14, -3.5], [-17.5, 6.5], [-8.5, 2.5], [-19.5, 10]];
         for (const side of [-1, 1]) {
           ctx.strokeStyle = "rgba(0, 245, 255, 0.85)";
           ctx.lineWidth = Math.max(0.8, 0.9 * sc);
@@ -2016,15 +2044,15 @@
           });
         }
         // Elongated animated comet tail
-        const wag = 3.0 * sc * Math.sin(t * 12.0);
-        const tail = [[x - 4.5 * sc, y + 5 * sc], [x - 2 * sc, y + 17 * sc - wag], [x, y + 26 * sc + wag], [x + 2 * sc, y + 17 * sc - wag], [x + 4.5 * sc, y + 5 * sc]];
-        const tailCore = [[x - 2 * sc, y + 6 * sc], [x, y + 21 * sc + wag], [x + 2 * sc, y + 6 * sc]];
-        ctx.fillStyle = "#2d116b";
+        const wag = 3.2 * sc * Math.sin(t * 12.0);
+        const tail = [[x - 5 * sc, y + 5 * sc], [x - 2.3 * sc, y + 20 * sc - wag], [x, y + 31 * sc + wag], [x + 2.3 * sc, y + 20 * sc - wag], [x + 5 * sc, y + 5 * sc]];
+        const tailCore = [[x - 2.2 * sc, y + 6 * sc], [x, y + 25 * sc + wag], [x + 2.2 * sc, y + 6 * sc]];
+        ctx.fillStyle = "#4c1d95";
         ctx.beginPath();
         tail.forEach((p, idx) => idx === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]));
         ctx.closePath(); ctx.fill();
-        ctx.strokeStyle = "#00f5ff"; ctx.lineWidth = Math.max(1, 1.3 * sc); ctx.stroke();
-        ctx.fillStyle = "#ff00cc";
+        ctx.strokeStyle = "#55ffff"; ctx.lineWidth = Math.max(1.1, 1.5 * sc); ctx.stroke();
+        ctx.fillStyle = "#ff4de6";
         ctx.beginPath();
         tailCore.forEach((p, idx) => idx === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]));
         ctx.closePath(); ctx.fill();
@@ -2049,44 +2077,50 @@
           ctx.stroke();
         });
 
-        // Brighter elongated 8-point supernova main body
-        const diagX = 5.8 * sc, diagY = 8.4 * sc, dIn = 2.2 * sc;
+        // Brighter, longer 8-point supernova main body with crisp contrast rim
+        const diagX = 6.2 * sc, diagY = 10.5 * sc, dIn = 2.4 * sc;
         const starDiag = [
           [x - diagX, y - diagY], [x, y - dIn], [x + diagX, y - diagY], [x + dIn, y],
           [x + diagX, y + diagY], [x, y + dIn], [x - diagX, y + diagY], [x - dIn, y]
         ];
-        const diagGrad = ctx.createRadialGradient(x, y, 1 * sc, x, y, 11 * sc);
-        diagGrad.addColorStop(0, "#f5d0fe");
-        diagGrad.addColorStop(0.55, "#c026d3");
-        diagGrad.addColorStop(1, "#6b21a8");
+        const diagGrad = ctx.createRadialGradient(x, y, 1 * sc, x, y, 13 * sc);
+        diagGrad.addColorStop(0, "#ffffff");
+        diagGrad.addColorStop(0.45, "#f5a8ff");
+        diagGrad.addColorStop(1, "#c026d3");
         ctx.fillStyle = diagGrad;
         ctx.beginPath();
         starDiag.forEach((p, idx) => idx === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]));
         ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = "rgba(28, 8, 68, 0.85)";
+        ctx.lineWidth = Math.max(1.0, 1.2 * sc);
+        ctx.stroke();
 
         const star = [
-          [x, y - 16.5 * sc], [x + 2.8 * sc, y - 3.6 * sc],
-          [x + 8.8 * sc, y], [x + 2.8 * sc, y + 3.6 * sc],
-          [x, y + 17.5 * sc], [x - 2.8 * sc, y + 3.6 * sc],
-          [x - 8.8 * sc, y], [x - 2.8 * sc, y - 3.6 * sc]
+          [x, y - 20.5 * sc], [x + 3.1 * sc, y - 4.0 * sc],
+          [x + 9.4 * sc, y], [x + 3.1 * sc, y + 4.0 * sc],
+          [x, y + 22.0 * sc], [x - 3.1 * sc, y + 4.0 * sc],
+          [x - 9.4 * sc, y], [x - 3.1 * sc, y - 4.0 * sc]
         ];
-        const bodyGrad = ctx.createRadialGradient(x, y, 1.5 * sc, x, y, 16 * sc);
+        const bodyGrad = ctx.createRadialGradient(x, y, 2 * sc, x, y, 20 * sc);
         bodyGrad.addColorStop(0, "#ffffff");
-        bodyGrad.addColorStop(0.32, "#f8a5ff");
-        bodyGrad.addColorStop(0.68, "#d946ef");
-        bodyGrad.addColorStop(1, "#7e22ce");
+        bodyGrad.addColorStop(0.45, "#fde4ff");
+        bodyGrad.addColorStop(0.78, "#f472ff");
+        bodyGrad.addColorStop(1, "#c026d3");
         ctx.fillStyle = bodyGrad;
         ctx.beginPath();
         star.forEach((p, idx) => idx === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]));
         ctx.closePath(); ctx.fill();
-        ctx.strokeStyle = "rgba(245, 208, 254, 0.92)";
-        ctx.lineWidth = Math.max(0.9, 1.15 * sc);
+        ctx.strokeStyle = "rgba(28, 8, 68, 0.90)";
+        ctx.lineWidth = Math.max(1.4, 2.0 * sc);
+        ctx.stroke();
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = Math.max(0.9, 1.1 * sc);
         ctx.stroke();
 
         ctx.fillStyle = "#55ffff";
-        ctx.beginPath(); ctx.arc(x, y, 5.4 * sc, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(x, y, 6.0 * sc, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = WHITE;
-        ctx.beginPath(); ctx.arc(x, y, 3.1 * sc, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(x, y, 3.6 * sc, 0, Math.PI * 2); ctx.fill();
 
         // 3 orbiting bodies front pass (including BLACK HOLE with accretion disk)
         planets3d.forEach(([rx, ry, tilt, spd, ph, col, sz, isBh]) => {
@@ -2123,9 +2157,9 @@
         // Translucent glowing pink-lavender glass orb encapsulating the core
         const orbR = 19.5 * sc;
         const orbGrad = ctx.createRadialGradient(x - 5 * sc, y - 6 * sc, 2 * sc, x, y, orbR);
-        orbGrad.addColorStop(0, "rgba(255, 255, 255, 0.28)");
-        orbGrad.addColorStop(0.55, "rgba(240, 171, 252, 0.16)");
-        orbGrad.addColorStop(0.86, "rgba(217, 70, 239, 0.28)");
+        orbGrad.addColorStop(0, "rgba(255, 255, 255, 0.14)");
+        orbGrad.addColorStop(0.55, "rgba(240, 171, 252, 0.10)");
+        orbGrad.addColorStop(0.86, "rgba(217, 70, 239, 0.22)");
         orbGrad.addColorStop(1, "rgba(255, 220, 255, 0.72)");
         ctx.fillStyle = orbGrad;
         ctx.beginPath(); ctx.arc(x, y, orbR, 0, Math.PI * 2); ctx.fill();
@@ -2466,8 +2500,10 @@
       ctx.stroke();
     }
 
-    function cosmosFalloff(dNorm) {
-      return 1.0 / (1.0 + 1.6 * dNorm + 18.0 * dNorm * dNorm);
+    function cosmosFalloff(dist, maxRadius) {
+      const rCore = WIDTH * 0.15;
+      const d = dist / rCore;
+      return 0.7 / (1.0 + 14.0 * d * d) + 0.3 * Math.max(0.0, 1.0 - dist / maxRadius);
     }
 
     function computeCosmosVisPoly(cx, cy, segs, maxR) {
@@ -2476,7 +2512,7 @@
       for (const s of segs) {
         for (const pt of s) {
           const a = Math.atan2(pt[1] - cy, pt[0] - cx);
-          angles.push(a - 0.0005, a, a + 0.0005);
+          angles.push(a - 0.0001, a, a + 0.0001);
         }
       }
       const hits = [];
@@ -2486,69 +2522,181 @@
         for (const s of segs) {
           const sx = s[1][0] - s[0][0], sy = s[1][1] - s[0][1];
           const denom = dx * sy - dy * sx;
-          if (Math.abs(denom) < 1e-7) continue;
+          if (Math.abs(denom) < 1e-8) continue;
           const qx = s[0][0] - cx, qy = s[0][1] - cy;
           const t = (qx * sy - qy * sx) / denom;
           const u = (qx * dy - qy * dx) / denom;
-          if (t >= 0 && t < minT && u >= -0.001 && u <= 1.001) minT = t;
+          if (t >= 0 && t < minT && u >= -1e-5 && u <= 1.0 + 1e-5) minT = t;
         }
-        hits.push([a, cx + dx * minT, cy + dy * minT]);
+        const hx = cx + dx * minT, hy = cy + dy * minT;
+        hits.push([Math.atan2(hy - cy, hx - cx), hx, hy]);
       }
       hits.sort((a, b) => a[0] - b[0]);
       return hits;
     }
 
-    function drawCosmosDim(cx, cy, segs, rimSegs, goalInfo) {
+    function drawCosmosDim(cx, cy, segs, rimSegs, goalInfo, hazardsList, extras) {
       const t = elapsed;
-      const flicker = 1.0 + 0.075 * Math.sin(t * 15.0) + 0.025 * Math.cos(t * 24.0);
-      const rLight = WIDTH * 0.15 * flicker; // tight 15% screen width cone
-      const maxR = rLight * 1.25;
+      const flicker = 1.0 + 0.055 * Math.sin(t * 16.0) + 0.020 * Math.cos(t * 27.0);
+      const maxRadius = 1150;
       const mSpd = Math.hypot(cosmosVx, cosmosVy);
 
-      // 1. Near-black darkness backdrop
+      // 1. Deep shadow backdrop (cast shadows behind walls stay dark)
       ctx.save();
-      ctx.fillStyle = "rgba(4, 2, 10, 0.93)";
+      ctx.fillStyle = "rgba(6, 4, 12, 0.90)";
       ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
-      // 2. Real-time 2D raycast visibility polygon (soft-edged shadow volume)
-      if (segs && segs.length > 0) {
-        const nearby = [];
-        for (const s of segs) {
-          const minX = Math.min(s[0][0], s[1][0]) - maxR;
-          const maxX = Math.max(s[0][0], s[1][0]) + maxR;
-          const minY = Math.min(s[0][1], s[1][1]) - maxR;
-          const maxY = Math.max(s[0][1], s[1][1]) + maxR;
-          if (cx >= minX && cx <= maxX && cy >= minY && cy <= maxY) nearby.push(s);
-        }
-        const poly = computeCosmosVisPoly(cx, cy, nearby, maxR);
-        if (poly.length >= 3) {
-          ctx.beginPath();
-          poly.forEach((p, idx) => idx === 0 ? ctx.moveTo(p[1], p[2]) : ctx.lineTo(p[1], p[2]));
-          ctx.closePath();
-          ctx.clip();
-        }
+      // 2. Real-time 2D raycast visibility polygon against all walls + closed screen box
+      const screenBox = [
+        [[0, 0], [WIDTH, 0]],
+        [[WIDTH, 0], [WIDTH, HEIGHT]],
+        [[WIDTH, HEIGHT], [0, HEIGHT]],
+        [[0, HEIGHT], [0, 0]]
+      ];
+      const allSegs = segs ? screenBox.concat(segs) : screenBox;
+      const poly = computeCosmosVisPoly(cx, cy, allSegs, maxRadius);
+
+      // 3. Render full-room purple flood + blinding white-out + lens halo + anamorphic flare onto offscreen canvas,
+      // then mask with 6px soft penumbra on the visibility polygon
+      if (!cosmosLightCanvas) {
+        cosmosLightCanvas = document.createElement("canvas");
+        cosmosLightCanvas.width = WIDTH;
+        cosmosLightCanvas.height = HEIGHT;
+        cosmosLightCtx = cosmosLightCanvas.getContext("2d");
+      }
+      const lctx = cosmosLightCtx;
+      lctx.save();
+      lctx.globalCompositeOperation = "source-over";
+      lctx.clearRect(0, 0, WIDTH, HEIGHT);
+
+      const roomGrad = lctx.createRadialGradient(cx, cy, 10, cx, cy, 760 * flicker);
+      roomGrad.addColorStop(0.0, "rgba(255, 225, 255, 0.62)");
+      roomGrad.addColorStop(0.10, "rgba(216, 110, 255, 0.60)");
+      roomGrad.addColorStop(0.28, "rgba(132, 46, 212, 0.56)");
+      roomGrad.addColorStop(0.62, "rgba(74, 28, 130, 0.52)");
+      roomGrad.addColorStop(1.0, "rgba(38, 14, 72, 0.46)");
+      lctx.fillStyle = roomGrad;
+      lctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+      lctx.globalCompositeOperation = "lighter";
+      lctx.save();
+      lctx.translate(cx, cy);
+      if (mSpd > 0.8) {
+        lctx.rotate(Math.atan2(cosmosVy, cosmosVx));
+        lctx.scale(1 + Math.min(1.15, mSpd * 0.045), Math.max(0.68, 1 - mSpd * 0.010));
+      }
+      const coreR = 165 * flicker;
+      const lGrad = lctx.createRadialGradient(0, 0, 2, 0, 0, coreR);
+      lGrad.addColorStop(0.0, "rgba(255, 255, 255, 0.98)");
+      lGrad.addColorStop(0.22, "rgba(255, 225, 255, 0.90)");
+      lGrad.addColorStop(0.45, "rgba(232, 110, 255, 0.62)");
+      lGrad.addColorStop(0.75, "rgba(155, 50, 240, 0.24)");
+      lGrad.addColorStop(1.0, "rgba(90, 20, 175, 0)");
+      lctx.fillStyle = lGrad;
+      lctx.beginPath(); lctx.arc(0, 0, coreR, 0, Math.PI * 2); lctx.fill();
+      lctx.restore();
+
+      const haloR = 88 * flicker;
+      const ringGrad = lctx.createRadialGradient(cx, cy, haloR * 0.55, cx, cy, haloR * 1.15);
+      ringGrad.addColorStop(0.0, "rgba(232, 121, 249, 0)");
+      ringGrad.addColorStop(0.55, "rgba(240, 165, 255, 0.16)");
+      ringGrad.addColorStop(0.78, "rgba(255, 220, 255, 0.30)");
+      ringGrad.addColorStop(0.92, "rgba(216, 110, 255, 0.14)");
+      ringGrad.addColorStop(1.0, "rgba(168, 85, 247, 0)");
+      lctx.fillStyle = ringGrad;
+      lctx.beginPath(); lctx.arc(cx, cy, haloR * 1.15, 0, Math.PI * 2); lctx.fill();
+
+      const flareW = 420 * flicker;
+      const hFlare = lctx.createLinearGradient(cx - flareW, cy, cx + flareW, cy);
+      hFlare.addColorStop(0.0, "rgba(216, 130, 255, 0)");
+      hFlare.addColorStop(0.32, "rgba(232, 160, 255, 0.25)");
+      hFlare.addColorStop(0.50, "rgba(255, 250, 255, 0.92)");
+      hFlare.addColorStop(0.68, "rgba(232, 160, 255, 0.25)");
+      hFlare.addColorStop(1.0, "rgba(216, 130, 255, 0)");
+      lctx.strokeStyle = hFlare;
+      lctx.lineWidth = 3.0;
+      lctx.beginPath(); lctx.moveTo(cx - flareW, cy); lctx.lineTo(cx + flareW, cy); lctx.stroke();
+      lctx.lineWidth = 10.0;
+      lctx.globalAlpha = 0.28;
+      lctx.beginPath(); lctx.moveTo(cx - flareW * 0.85, cy); lctx.lineTo(cx + flareW * 0.85, cy); lctx.stroke();
+      lctx.globalAlpha = 1.0;
+
+      const spikeLen = 145 * flicker;
+      for (let sI = 0; sI < 4; sI++) {
+        const sa = Math.PI * 0.25 + sI * (Math.PI * 0.5) + Math.sin(t * 0.8) * 0.03;
+        const sx0 = cx - Math.cos(sa) * spikeLen, sy0 = cy - Math.sin(sa) * spikeLen;
+        const sx1 = cx + Math.cos(sa) * spikeLen, sy1 = cy + Math.sin(sa) * spikeLen;
+        const spGrad = lctx.createLinearGradient(sx0, sy0, sx1, sy1);
+        spGrad.addColorStop(0, "rgba(216, 120, 255, 0)");
+        spGrad.addColorStop(0.5, "rgba(255, 245, 255, 0.78)");
+        spGrad.addColorStop(1, "rgba(216, 120, 255, 0)");
+        lctx.strokeStyle = spGrad;
+        lctx.lineWidth = 1.8;
+        lctx.beginPath(); lctx.moveTo(sx0, sy0); lctx.lineTo(sx1, sy1); lctx.stroke();
       }
 
-      // 3. Steep inverse-square white-violet glow with velocity motion stretch
-      ctx.globalCompositeOperation = "lighter";
-      ctx.translate(cx, cy);
-      if (mSpd > 1.2) {
-        ctx.rotate(Math.atan2(cosmosVy, cosmosVx));
-        ctx.scale(1 + Math.min(0.42, mSpd * 0.022), 1 - Math.min(0.14, mSpd * 0.008));
+      if (poly.length >= 3) {
+        lctx.globalCompositeOperation = "destination-in";
+        lctx.shadowColor = "rgba(255, 255, 255, 1)";
+        lctx.shadowBlur = 7;
+        lctx.fillStyle = "#ffffff";
+        lctx.beginPath();
+        poly.forEach((p, idx) => idx === 0 ? lctx.moveTo(p[1], p[2]) : lctx.lineTo(p[1], p[2]));
+        lctx.closePath();
+        lctx.fill();
+        lctx.shadowBlur = 0;
       }
-      const lGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, maxR);
-      lGrad.addColorStop(0.0, "rgba(255, 240, 255, 0.78)");
-      lGrad.addColorStop(0.15, `rgba(220, 130, 255, ${(0.72 * cosmosFalloff(0.18)).toFixed(3)})`);
-      lGrad.addColorStop(0.35, `rgba(168, 70, 255, ${(0.85 * cosmosFalloff(0.42)).toFixed(3)})`);
-      lGrad.addColorStop(0.65, `rgba(115, 35, 210, ${(0.90 * cosmosFalloff(0.75)).toFixed(3)})`);
-      lGrad.addColorStop(1.0, "rgba(60, 15, 120, 0)");
-      ctx.fillStyle = lGrad;
-      ctx.beginPath();
-      ctx.arc(0, 0, maxR, 0, Math.PI * 2);
-      ctx.fill();
+      lctx.restore();
+      ctx.drawImage(cosmosLightCanvas, 0, 0);
+
+      // 3b. Single-bounce indirect light: low-intensity deep violet virtual bounce lights at nearby wall corners
+      if (segs && segs.length > 0) {
+        const bouncePts = [];
+        for (const s of segs) {
+          for (const pt of s) {
+            const d = Math.hypot(pt[0] - cx, pt[1] - cy);
+            if (d > 18 && d < 360) bouncePts.push([d, pt[0], pt[1]]);
+          }
+        }
+        bouncePts.sort((a, b) => a[0] - b[0]);
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        let used = 0;
+        for (let i = 0; i < bouncePts.length && used < 10; i++) {
+          const [bd, bx, by] = bouncePts[i];
+          if (i > 0 && Math.hypot(bx - bouncePts[i - 1][1], by - bouncePts[i - 1][2]) < 24) continue;
+          used++;
+          const bAlpha = 0.14 * (1.0 - bd / 380);
+          const bGrad = ctx.createRadialGradient(bx, by, 4, bx, by, 145);
+          bGrad.addColorStop(0, `rgba(148, 52, 235, ${bAlpha.toFixed(3)})`);
+          bGrad.addColorStop(0.55, `rgba(98, 28, 175, ${(bAlpha * 0.45).toFixed(3)})`);
+          bGrad.addColorStop(1, "rgba(60, 14, 120, 0)");
+          ctx.fillStyle = bGrad;
+          ctx.beginPath(); ctx.arc(bx, by, 145, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      }
       ctx.restore();
 
-      // 4. Keep wall interiors solid near-black & apply reactive white-purple specular rim highlights
+      // 4. Subtle 15% self-illumination on hazards & targets so unlit shadow zones stay readable
+      if (hazardsList && hazardsList.length > 0) {
+        ctx.save();
+        ctx.globalAlpha = 0.17;
+        for (const hz of hazardsList) {
+          drawThickLine("#ff3838", hz, HAZARD_W + 2);
+        }
+        ctx.restore();
+      }
+      if (goalInfo) {
+        const [gx, gy, gr] = goalInfo;
+        ctx.save();
+        ctx.globalAlpha = 0.18;
+        ctx.fillStyle = "#34d399";
+        ctx.beginPath(); ctx.arc(gx, gy, gr, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      // 5. Solid dark wall interiors (#0a0a0f) & reactive white-purple specular rim highlights
       if (rimSegs && rimSegs.length > 0) {
         ctx.save();
         for (const [s, wThick] of rimSegs) {
@@ -2560,10 +2708,10 @@
           const tProj = Math.max(0, Math.min(1, ((cx - x1) * sdx + (cy - y1) * sdy) / lenSq));
           const px = x1 + tProj * sdx, py = y1 + tProj * sdy;
           const dist = Math.hypot(cx - px, cy - py);
-          if (dist > maxR) continue;
 
-          // Keep interior solid near-black
-          drawThickLine("#050308", s, wThick);
+          // Solid near-black interior (#0a0a0f)
+          drawThickLine("#0a0a0f", s, wThick);
+          if (dist > 300) continue;
 
           // Surface normal facing the orb
           let nx = -sdy / len, ny = sdx / len;
@@ -2571,18 +2719,17 @@
           const off = wThick * 0.5;
           const ex1 = x1 + nx * off, ey1 = y1 + ny * off;
           const ex2 = x2 + nx * off, ey2 = y2 + ny * off;
-          const dNorm = dist / rLight;
-          const spec = Math.min(0.95, 1.35 * cosmosFalloff(dNorm));
+          const spec = Math.min(0.96, 1.35 * cosmosFalloff(dist, 300));
           if (spec > 0.03) {
             const rGrad = ctx.createLinearGradient(ex1, ey1, ex2, ey2);
             const p0 = Math.max(0, tProj - 0.35), p1 = Math.min(1, tProj + 0.35);
             rGrad.addColorStop(0, "rgba(216, 130, 255, 0)");
-            if (p0 > 0) rGrad.addColorStop(p0, `rgba(216, 130, 255, ${(spec * 0.35).toFixed(3)})`);
-            rGrad.addColorStop(tProj, `rgba(255, 232, 255, ${spec.toFixed(3)})`);
-            if (p1 < 1) rGrad.addColorStop(p1, `rgba(216, 130, 255, ${(spec * 0.35).toFixed(3)})`);
+            if (p0 > 0) rGrad.addColorStop(p0, `rgba(216, 130, 255, ${(spec * 0.4).toFixed(3)})`);
+            rGrad.addColorStop(tProj, `rgba(255, 235, 255, ${spec.toFixed(3)})`);
+            if (p1 < 1) rGrad.addColorStop(p1, `rgba(216, 130, 255, ${(spec * 0.4).toFixed(3)})`);
             rGrad.addColorStop(1, "rgba(216, 130, 255, 0)");
             ctx.strokeStyle = rGrad;
-            ctx.lineWidth = 2.4;
+            ctx.lineWidth = 2.5;
             ctx.lineCap = "round";
             ctx.beginPath(); ctx.moveTo(ex1, ey1); ctx.lineTo(ex2, ey2); ctx.stroke();
           }
@@ -2590,15 +2737,153 @@
         if (goalInfo) {
           const [gx, gy, gr] = goalInfo;
           const gd = Math.hypot(cx - gx, cy - gy);
-          if (gd < maxR + gr) {
-            const gAng = Math.atan2(cy - gy, cx - gx);
-            const gSpec = Math.min(0.95, 1.3 * cosmosFalloff(Math.max(0, gd - gr) / rLight));
-            if (gSpec > 0.04) {
-              ctx.strokeStyle = `rgba(255, 226, 255, ${gSpec.toFixed(3)})`;
+          const gAng = Math.atan2(cy - gy, cx - gx);
+          // Faint purple rim catchlight from bounced ambient light even in shadow, stronger when near orb
+          const gSpec = Math.max(0.38, Math.min(0.95, 1.3 * cosmosFalloff(Math.max(0, gd - gr), 320)));
+          ctx.strokeStyle = gd < 320 ? `rgba(255, 226, 255, ${gSpec.toFixed(3)})` : "rgba(196, 118, 255, 0.44)";
+          ctx.lineWidth = 2.8;
+          ctx.beginPath();
+          ctx.arc(gx, gy, gr, gAng - 0.95, gAng + 0.95);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 6. Lasers get subtle ~17% self-illumination like red hazards;
+      // orbs, bullets, turrets, buttons, and keys are NOT self-bright — they only reflect the orb's light
+      if (extras) {
+        ctx.save();
+        if (extras.lasers && extras.lasers.length > 0) {
+          ctx.save();
+          ctx.globalAlpha = 0.18;
+          for (const seg of extras.lasers) {
+            drawThickLine("#ff8428", seg, 10);
+          }
+          ctx.restore();
+        }
+        // Gold keys: strong distance-scaled gold-white reflection from the orb's radiated light
+        if (extras.keys) {
+          for (const k of extras.keys) {
+            if (k.taken || !activeInWorld(k.world)) continue;
+            const [kx, ky] = k.pos;
+            const kd = Math.hypot(cx - kx, cy - ky);
+            if (kd > 540) continue;
+            const refl = Math.min(1.0, 2.4 * cosmosFalloff(Math.max(0, kd - KEY_R), 540));
+            if (refl > 0.04) {
+              const kAng = Math.atan2(cy - ky, cx - kx);
+              ctx.save();
+              ctx.globalCompositeOperation = "lighter";
+              const kGrad = ctx.createRadialGradient(kx, ky, 1, kx, ky, KEY_R + 13);
+              kGrad.addColorStop(0, `rgba(255, 245, 160, ${(refl * 0.95).toFixed(3)})`);
+              kGrad.addColorStop(0.38, `rgba(255, 205, 35, ${(refl * 0.95).toFixed(3)})`);
+              kGrad.addColorStop(0.75, `rgba(255, 175, 15, ${(refl * 0.65).toFixed(3)})`);
+              kGrad.addColorStop(1, "rgba(255, 160, 0, 0)");
+              ctx.fillStyle = kGrad;
+              ctx.beginPath(); ctx.arc(kx, ky, KEY_R + 13, 0, Math.PI * 2); ctx.fill();
+              ctx.restore();
+              ctx.strokeStyle = `rgba(255, 230, 110, ${refl.toFixed(3)})`;
               ctx.lineWidth = 2.8;
-              ctx.beginPath();
-              ctx.arc(gx, gy, gr, gAng - 0.9, gAng + 0.9);
-              ctx.stroke();
+              ctx.beginPath(); ctx.arc(kx, ky, KEY_R, kAng - 1.15, kAng + 1.15); ctx.stroke();
+            }
+          }
+        }
+        // Buttons: distance-scaled edge reflection facing the orb
+        if (extras.buttons) {
+          for (const b of extras.buttons) {
+            if (!activeInWorld(b.world)) continue;
+            const bx = b.pos[0], by = b.pos[1];
+            const bd = Math.hypot(cx - bx, cy - by);
+            if (bd > 320) continue;
+            const refl = Math.min(0.92, 1.3 * cosmosFalloff(Math.max(0, bd - BUTTON_SIZE * 0.5), 320));
+            if (refl > 0.04) {
+              const size = BUTTON_SIZE + (b.pulse > 0 ? 4 : 0);
+              const hs = size * 0.5;
+              const bEdges = [
+                [[bx - hs, by - hs], [bx + hs, by - hs], 0, -1],
+                [[bx + hs, by - hs], [bx + hs, by + hs], 1, 0],
+                [[bx + hs, by + hs], [bx - hs, by + hs], 0, 1],
+                [[bx - hs, by + hs], [bx - hs, by - hs], -1, 0]
+              ];
+              ctx.strokeStyle = `rgba(255, 225, 255, ${refl.toFixed(3)})`;
+              ctx.lineWidth = 2.4;
+              ctx.lineCap = "round";
+              for (const [p1, p2, nx, ny] of bEdges) {
+                if ((cx - bx) * nx + (cy - by) * ny > 0) {
+                  ctx.beginPath(); ctx.moveTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); ctx.stroke();
+                }
+              }
+            }
+          }
+        }
+        // Orbs: intense Total Internal Reflection (TIR) — dark in far shadow, flares brilliantly when lit
+        if (extras.orbs) {
+          for (const o of extras.orbs) {
+            if (o.taken || !activeInWorld(o.world)) continue;
+            const [ox, oy] = o.pos;
+            const od = Math.hypot(cx - ox, cy - oy);
+            if (od > 540) continue;
+            const refl = Math.min(1.0, 2.4 * cosmosFalloff(Math.max(0, od - ORB_R), 540));
+            if (refl > 0.03) {
+              const isG = o.kind === "green";
+              const oAng = Math.atan2(cy - oy, cx - ox);
+              const bx = ox - Math.cos(oAng) * (ORB_R * 0.25);
+              const by = oy - Math.sin(oAng) * (ORB_R * 0.25);
+              ctx.save();
+              ctx.globalCompositeOperation = "lighter";
+              const tirGrad = ctx.createRadialGradient(bx, by, 1, ox, oy, ORB_R + 15);
+              tirGrad.addColorStop(0, isG ? `rgba(215, 255, 225, ${refl.toFixed(3)})` : `rgba(210, 240, 255, ${refl.toFixed(3)})`);
+              tirGrad.addColorStop(0.32, isG ? `rgba(45, 245, 115, ${(refl * 0.98).toFixed(3)})` : `rgba(45, 165, 255, ${(refl * 0.98).toFixed(3)})`);
+              tirGrad.addColorStop(0.72, isG ? `rgba(20, 200, 85, ${(refl * 0.72).toFixed(3)})` : `rgba(20, 110, 255, ${(refl * 0.72).toFixed(3)})`);
+              tirGrad.addColorStop(1, isG ? "rgba(10, 160, 60, 0)" : "rgba(10, 80, 255, 0)");
+              ctx.fillStyle = tirGrad;
+              ctx.beginPath(); ctx.arc(ox, oy, ORB_R + 15, 0, Math.PI * 2); ctx.fill();
+              ctx.restore();
+
+              ctx.strokeStyle = isG ? `rgba(135, 255, 170, ${refl.toFixed(3)})` : `rgba(130, 215, 255, ${refl.toFixed(3)})`;
+              ctx.lineWidth = 3.0;
+              ctx.beginPath(); ctx.arc(ox, oy, ORB_R, oAng - 1.3, oAng + 1.3); ctx.stroke();
+            }
+          }
+        }
+        // Turrets: specular rim reflection facing the orb
+        if (extras.guns) {
+          for (const g of extras.guns) {
+            if (!activeInWorld(g.world)) continue;
+            const [gx, gy] = g.pos;
+            const gd = Math.hypot(cx - gx, cy - gy);
+            if (gd > 320) continue;
+            const refl = Math.min(0.92, 1.3 * cosmosFalloff(Math.max(0, gd - 14), 320));
+            if (refl > 0.04) {
+              const gAng = Math.atan2(cy - gy, cx - gx);
+              ctx.strokeStyle = `rgba(245, 210, 255, ${refl.toFixed(3)})`;
+              ctx.lineWidth = 2.4;
+              ctx.beginPath(); ctx.arc(gx, gy, 14, gAng - 1.0, gAng + 1.0); ctx.stroke();
+            }
+          }
+        }
+        // Bullets: strong metallic specular glare when inside the orb's radiated light
+        if (extras.bullets && extras.bullets.length > 0) {
+          ctx.beginPath();
+          ctx.rect(PLAY.left, PLAY.top, PLAY.width, PLAY.height);
+          ctx.clip();
+          for (const b of extras.bullets) {
+            const bd = Math.hypot(cx - b.x, cy - b.y);
+            if (bd > 520) continue;
+            const refl = Math.min(1.0, 2.3 * cosmosFalloff(Math.max(0, bd - b.r), 520));
+            if (refl > 0.04) {
+              const bAng = Math.atan2(cy - b.y, cx - b.x);
+              ctx.save();
+              ctx.globalCompositeOperation = "lighter";
+              const bGrad = ctx.createRadialGradient(b.x, b.y, 1, b.x, b.y, b.r + 8);
+              bGrad.addColorStop(0, `rgba(255, 255, 255, ${refl.toFixed(3)})`);
+              bGrad.addColorStop(0.45, `rgba(255, 225, 145, ${(refl * 0.90).toFixed(3)})`);
+              bGrad.addColorStop(1, "rgba(255, 150, 60, 0)");
+              ctx.fillStyle = bGrad;
+              ctx.beginPath(); ctx.arc(b.x, b.y, b.r + 8, 0, Math.PI * 2); ctx.fill();
+              ctx.restore();
+              ctx.strokeStyle = `rgba(255, 248, 255, ${refl.toFixed(3)})`;
+              ctx.lineWidth = 2.6;
+              ctx.beginPath(); ctx.arc(b.x, b.y, b.r + 1, bAng - 1.35, bAng + 1.35); ctx.stroke();
             }
           }
         }
@@ -2861,14 +3146,12 @@
           ctx.stroke();
         }
       }
-      // Fading, shrinking additive trail of the orb's last 8 positions
-      const recent = cosmosTrail.slice(-8);
-      if (recent.length > 0) {
+      // Fading, shrinking additive trail from the 8-position ring buffer
+      if (cosmosRingBuf.length > 0) {
         ctx.globalCompositeOperation = "lighter";
-        for (let i = 0; i < recent.length; i++) {
-          if (recent[i][3]) continue;
-          const [rx, ry] = recent[i];
-          const f = (i + 1) / recent.length;
+        for (let i = 0; i < cosmosRingBuf.length; i++) {
+          const [rx, ry] = cosmosRingBuf[i];
+          const f = (i + 1) / cosmosRingBuf.length;
           const rad = 18.0 * (0.30 + 0.70 * f);
           const rGrad = ctx.createRadialGradient(rx, ry, 1, rx, ry, rad);
           rGrad.addColorStop(0, `rgba(255, 225, 255, ${(0.24 * f).toFixed(3)})`);
@@ -3301,7 +3584,10 @@
           visSegs.push(ms); rimSegs.push([ms, WALL_W]);
         }
         const gInfo = (!(mirrorOn && playerWorld() === 1)) ? [level.goal[0], level.goal[1], GOAL_R] : null;
-        drawCosmosDim(pos[0], pos[1], visSegs, rimSegs, gInfo);
+        const activeLasers = laserSegments(nowMs);
+        drawCosmosDim(pos[0], pos[1], visSegs, rimSegs, gInfo, liveHazards, {
+          orbs, bullets, guns, buttons, doors, keys, lasers: activeLasers
+        });
       }
       const inMirror = mirrorOn && pos[0] > mirrorAxis;
       drawCosmosTrail();
@@ -3426,14 +3712,17 @@
             cosmosVx = cosmosVx * 0.45 + dx * 0.55;
             cosmosVy = cosmosVy * 0.45 + dy * 0.55;
           }
+          if (cosmosTrailGapNext) cosmosRingBuf = [];
+          cosmosRingBuf.push([tx, ty]);
+          if (cosmosRingBuf.length > 8) cosmosRingBuf.shift();
           cosmosTrail.push([tx, ty, 0.95, cosmosTrailGapNext]);
           cosmosTrailGapNext = false;
           if (cosmosTrail.length > 48) cosmosTrail = cosmosTrail.slice(-48);
         } else {
-          cosmosVx = 0; cosmosVy = 0;
+          cosmosVx = 0; cosmosVy = 0; cosmosRingBuf = [];
         }
       } else {
-        cosmosVx = 0; cosmosVy = 0;
+        cosmosVx = 0; cosmosVy = 0; cosmosRingBuf = [];
         if (cosmosTrail.length > 0) {
           cosmosTrail = [];
           cosmosTrailGapNext = false;
