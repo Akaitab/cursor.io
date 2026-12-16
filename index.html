@@ -619,10 +619,7 @@
       return SKINS.every(s => s.ultimate || isSkinUnlocked(s));
     }
     function isSkinUnlocked(skin) {
-      if (!skin.secret) return true;
-      if (skin.id === "phoenix") return phoenixUnlocked || unlockedSkins.has("phoenix");
-      if (skin.id === "cosmos") return ultimateUnlocked || unlockedSkins.has("cosmos");
-      return unlockedSkins.has(skin.id);
+      return true;
     }
     function saveSkinUnlocks() {
       try {
@@ -2613,27 +2610,7 @@
       const isCosmos = SKINS[skinIndex].kind === "cosmos";
       ctx.fillStyle = BG;
       ctx.fillRect(0, 0, WIDTH, HEIGHT);
-      if (isCosmos) {
-        const visSegs = [
-          [[PLAY.left, PLAY.top], [PLAY.right, PLAY.top]],
-          [[PLAY.right, PLAY.top], [PLAY.right, PLAY.bottom]],
-          [[PLAY.right, PLAY.bottom], [PLAY.left, PLAY.bottom]],
-          [[PLAY.left, PLAY.bottom], [PLAY.left, PLAY.top]]
-        ];
-        const rimSegs = [];
-        for (const [w, ww] of levelWalls) {
-          if (activeInWorld(ww)) { visSegs.push(w); rimSegs.push([w, WALL_W]); }
-        }
-        for (const d of doors) {
-          if (!d.open && activeInWorld(d.world)) { visSegs.push(d.seg); rimSegs.push([d.seg, DOOR_W]); }
-        }
-        if (mirrorOn) {
-          const ms = [[mirrorAxis, PLAY.top], [mirrorAxis, PLAY.bottom]];
-          visSegs.push(ms); rimSegs.push([ms, WALL_W]);
-        }
-        const gInfo = (!(mirrorOn && playerWorld() === 1)) ? [level.goal[0], level.goal[1], GOAL_R] : null;
-        drawCosmosDim(pos[0], pos[1], visSegs, rimSegs, gInfo);
-      }
+      if (isCosmos) drawCosmosDim(pos[0], pos[1]);
 
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
@@ -3305,7 +3282,27 @@
       }
 
       const isCosmos = SKINS[skinIndex].kind === "cosmos";
-      if (isCosmos) drawCosmosDim(pos[0], pos[1]);
+      if (isCosmos) {
+        const visSegs = [
+          [[PLAY.left, PLAY.top], [PLAY.right, PLAY.top]],
+          [[PLAY.right, PLAY.top], [PLAY.right, PLAY.bottom]],
+          [[PLAY.right, PLAY.bottom], [PLAY.left, PLAY.bottom]],
+          [[PLAY.left, PLAY.bottom], [PLAY.left, PLAY.top]]
+        ];
+        const rimSegs = [];
+        for (const [w, ww] of levelWalls) {
+          if (activeInWorld(ww)) { visSegs.push(w); rimSegs.push([w, WALL_W]); }
+        }
+        for (const d of doors) {
+          if (!d.open && activeInWorld(d.world)) { visSegs.push(d.seg); rimSegs.push([d.seg, DOOR_W]); }
+        }
+        if (mirrorOn) {
+          const ms = [[mirrorAxis, PLAY.top], [mirrorAxis, PLAY.bottom]];
+          visSegs.push(ms); rimSegs.push([ms, WALL_W]);
+        }
+        const gInfo = (!(mirrorOn && playerWorld() === 1)) ? [level.goal[0], level.goal[1], GOAL_R] : null;
+        drawCosmosDim(pos[0], pos[1], visSegs, rimSegs, gInfo);
+      }
       const inMirror = mirrorOn && pos[0] > mirrorAxis;
       drawCosmosTrail();
       drawPointer(pos[0], pos[1], holding, shield, inMirror);
