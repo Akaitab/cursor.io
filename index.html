@@ -2411,19 +2411,31 @@
       ctx.stroke();
     }
 
+    function drawCosmosDim(cx, cy) {
+      ctx.save();
+      const dimGrad = ctx.createRadialGradient(cx, cy, 36, cx, cy, 460);
+      dimGrad.addColorStop(0, "rgba(34, 6, 72, 0.72)");
+      dimGrad.addColorStop(1, "rgba(22, 3, 48, 0.90)");
+      ctx.fillStyle = dimGrad;
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+      ctx.restore();
+    }
+
     function drawMenu(win) {
+      const isCosmos = SKINS[skinIndex].kind === "cosmos";
       ctx.fillStyle = BG;
       ctx.fillRect(0, 0, WIDTH, HEIGHT);
+      if (isCosmos) drawCosmosDim(pos[0], pos[1]);
 
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillStyle = BLACK;
+      ctx.fillStyle = isCosmos ? "#f8fafc" : BLACK;
       ctx.font = "700 50px sans-serif";
       ctx.fillText("Cursor.io", WIDTH / 2, 82);
 
       ctx.font = "19px sans-serif";
       const allDone = win || completedLevels.size >= LEVELS.length;
-      ctx.fillStyle = allDone ? GREEN : GREY;
+      ctx.fillStyle = allDone ? (isCosmos ? "#4ade80" : GREEN) : (isCosmos ? "#cbd5e1" : GREY);
       const finalT = allDoneTime !== null ? allDoneTime : runTime;
       const line = allDone
         ? `You finished all ${LEVELS.length} levels! Time: ${formatTime(finalT)}   Deaths: ${deaths} (+3s each)`
@@ -2431,11 +2443,11 @@
       ctx.fillText(line, WIDTH / 2, 140);
 
       ctx.font = "16px sans-serif";
-      ctx.fillStyle = RED;
+      ctx.fillStyle = isCosmos ? "#ff7b7b" : RED;
       ctx.fillText("Blinking bar = on/off.  Orange beam = laser.  Turret = bullets.", WIDTH / 2, 178);
-      ctx.fillStyle = GREY;
+      ctx.fillStyle = isCosmos ? "#cbd5e1" : GREY;
       ctx.fillText("F2 / M mirror   ESC menu   R restart   Click level to start", WIDTH / 2, 202);
-      ctx.fillStyle = BLUE;
+      ctx.fillStyle = isCosmos ? "#60a5fa" : BLUE;
       ctx.fillText("Jump: take a blue orb, then press an arrow key or WASD.", WIDTH / 2, 224);
 
       const compact = LEVELS.length > 56;
@@ -2444,10 +2456,18 @@
         const done = completedLevels.has(btn.index);
         const hover = mouseAbs[0] >= btn.x && mouseAbs[0] <= btn.x + btn.w &&
                       mouseAbs[1] >= btn.y && mouseAbs[1] <= btn.y + btn.h;
-        const fillCol = done ? (hover ? GREEN : GREEN_SOFT) : (hover ? BLACK : WHITE);
-        const borderCol = done ? GREEN : BLACK;
-        const textCol = done ? (hover ? WHITE : BLACK) : (hover ? BG : BLACK);
-        const subCol = done ? (hover ? WHITE : "#206e3e") : (hover ? BG : GREY);
+        let fillCol, borderCol, textCol, subCol;
+        if (isCosmos) {
+          fillCol = done ? (hover ? "#166534" : "#122b22") : (hover ? "#4c1d95" : "#210a3b");
+          borderCol = done ? "#4ade80" : (hover ? "#c084fc" : "#7e22ce");
+          textCol = done ? "#dcfce7" : "#f3e8ff";
+          subCol = done ? "#86efac" : "#c4b5fd";
+        } else {
+          fillCol = done ? (hover ? GREEN : GREEN_SOFT) : (hover ? BLACK : WHITE);
+          borderCol = done ? GREEN : BLACK;
+          textCol = done ? (hover ? WHITE : BLACK) : (hover ? BG : BLACK);
+          subCol = done ? (hover ? WHITE : "#206e3e") : (hover ? BG : GREY);
+        }
         drawRoundRect(btn.x, btn.y, btn.w, btn.h, compact ? 9 : 12, fillCol, borderCol, compact ? 2 : 3);
         ctx.fillStyle = textCol;
         ctx.font = compact ? "700 13px sans-serif" : "700 18px sans-serif";
@@ -3041,15 +3061,7 @@
       }
 
       const isCosmos = SKINS[skinIndex].kind === "cosmos";
-      if (isCosmos) {
-        ctx.save();
-        const dimGrad = ctx.createRadialGradient(pos[0], pos[1], 36, pos[0], pos[1], 460);
-        dimGrad.addColorStop(0, "rgba(6, 3, 20, 0.48)");
-        dimGrad.addColorStop(1, "rgba(4, 2, 14, 0.76)");
-        ctx.fillStyle = dimGrad;
-        ctx.fillRect(0, 0, WIDTH, HEIGHT);
-        ctx.restore();
-      }
+      if (isCosmos) drawCosmosDim(pos[0], pos[1]);
       const inMirror = mirrorOn && pos[0] > mirrorAxis;
       drawCosmosTrail();
       drawPointer(pos[0], pos[1], holding, shield, inMirror);
