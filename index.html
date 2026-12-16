@@ -1831,76 +1831,149 @@
       if (kind === "cosmos") {
         const sc = scale;
         const t = elapsed;
-        const pulse = 1.0 + 0.14 * Math.sin(t * 7.5);
-        ctx.fillStyle = "rgba(56, 18, 128, 0.22)";
-        ctx.beginPath(); ctx.arc(x, y, 24 * sc * pulse, 0, Math.PI * 2); ctx.fill();
+        const pulse = 1.0 + 0.16 * Math.sin(t * 7.5);
+        // 4-layer galaxy aura
+        ctx.fillStyle = "rgba(38, 12, 98, 0.18)";
+        ctx.beginPath(); ctx.arc(x, y, 30 * sc * pulse, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "rgba(124, 58, 237, 0.24)";
+        ctx.beginPath(); ctx.arc(x, y, 23 * sc * pulse, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = "rgba(56, 232, 255, 0.28)";
         ctx.beginPath(); ctx.arc(x, y, 17 * sc * pulse, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "rgba(232, 121, 249, 0.35)";
+        ctx.fillStyle = "rgba(232, 121, 249, 0.36)";
         ctx.beginPath(); ctx.arc(x, y, 11 * sc * pulse, 0, Math.PI * 2); ctx.fill();
+        // Rotating 8-ray celestial starburst behind wings
+        for (let rI = 0; rI < 8; rI++) {
+          const ra = t * 1.1 + rI * (Math.PI / 4);
+          const rlen = (rI % 2 === 0 ? 22 : 15) * sc * (0.9 + 0.15 * Math.sin(t * 6.0 + rI));
+          ctx.strokeStyle = rI % 2 === 0 ? "rgba(56, 232, 255, 0.45)" : "rgba(232, 121, 249, 0.38)";
+          ctx.lineWidth = Math.max(1, 1.4 * sc);
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + Math.cos(ra) * rlen, y + Math.sin(ra) * rlen);
+          ctx.stroke();
+        }
         // Swept cosmic nebula wings
-        const wl = [[x, y + 1 * sc], [x - 19 * sc, y - 9 * sc], [x - 13 * sc, y + 2 * sc], [x - 17 * sc, y + 9 * sc], [x - 4 * sc, y + 5 * sc]];
-        const wr = [[x, y + 1 * sc], [x + 19 * sc, y - 9 * sc], [x + 13 * sc, y + 2 * sc], [x + 17 * sc, y + 9 * sc], [x + 4 * sc, y + 5 * sc]];
+        const wl = [[x, y + 1 * sc], [x - 22 * sc, y - 11 * sc], [x - 15 * sc, y + 1 * sc], [x - 19 * sc, y + 10 * sc], [x - 4 * sc, y + 6 * sc]];
+        const wr = [[x, y + 1 * sc], [x + 22 * sc, y - 11 * sc], [x + 15 * sc, y + 1 * sc], [x + 19 * sc, y + 10 * sc], [x + 4 * sc, y + 6 * sc]];
         for (const wing of [wl, wr]) {
-          ctx.fillStyle = "#2e1070";
+          ctx.fillStyle = "#180944";
           ctx.beginPath();
           wing.forEach((p, idx) => idx === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]));
           ctx.closePath(); ctx.fill();
           ctx.strokeStyle = "#38e8ff"; ctx.lineWidth = Math.max(1, 1.4 * sc); ctx.stroke();
         }
-        // Inner violet starlight feathers
-        const il = [[x - 2 * sc, y + 1 * sc], [x - 13 * sc, y - 6 * sc], [x - 9 * sc, y + 2 * sc], [x - 4 * sc, y + 4 * sc]];
-        const ir = [[x + 2 * sc, y + 1 * sc], [x + 13 * sc, y - 6 * sc], [x + 9 * sc, y + 2 * sc], [x + 4 * sc, y + 4 * sc]];
-        ctx.fillStyle = "#a855f7";
+        // Inner cosmic nebula plasma layer on wings
+        const il = [[x - 2 * sc, y + 1 * sc], [x - 16 * sc, y - 7 * sc], [x - 11 * sc, y + 2 * sc], [x - 13 * sc, y + 7 * sc], [x - 4 * sc, y + 4 * sc]];
+        const ir = [[x + 2 * sc, y + 1 * sc], [x + 16 * sc, y - 7 * sc], [x + 11 * sc, y + 2 * sc], [x + 13 * sc, y + 7 * sc], [x + 4 * sc, y + 4 * sc]];
         for (const feather of [il, ir]) {
+          ctx.fillStyle = "#9333ea";
           ctx.beginPath();
           feather.forEach((p, idx) => idx === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]));
           ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = "#d946ef"; ctx.lineWidth = Math.max(1, 0.9 * sc); ctx.stroke();
         }
-        // Animated comet tail
-        const wag = 2.5 * sc * Math.sin(t * 12.0);
-        const tail = [[x - 5 * sc, y + 4 * sc], [x - 2 * sc, y + 13 * sc - wag], [x, y + 19 * sc + wag], [x + 2 * sc, y + 13 * sc - wag], [x + 5 * sc, y + 4 * sc]];
+        // Twinkling stars & constellation lines embedded on the wings
+        const wingStars = [[-17, -8], [-11, -3], [-14, 5], [-7, 2], [-16, 8]];
+        for (const side of [-1, 1]) {
+          ctx.strokeStyle = "rgba(165, 243, 252, 0.65)";
+          ctx.lineWidth = Math.max(0.8, 0.8 * sc);
+          ctx.beginPath();
+          ctx.moveTo(x + side * wingStars[0][0] * sc, y + wingStars[0][1] * sc);
+          ctx.lineTo(x + side * wingStars[1][0] * sc, y + wingStars[1][1] * sc);
+          ctx.lineTo(x + side * wingStars[2][0] * sc, y + wingStars[2][1] * sc);
+          ctx.stroke();
+          wingStars.forEach(([sx, sy], wi) => {
+            const wx = x + side * sx * sc;
+            const wy = y + sy * sc;
+            const tw = 0.7 + 0.5 * Math.sin(t * 7.0 + wi * 1.4 + (side < 0 ? 0 : 2.0));
+            const sr = Math.max(0.9, (wi % 2 === 0 ? 1.5 : 1.1) * sc * tw);
+            ctx.fillStyle = wi % 3 === 0 ? WHITE : (wi % 3 === 1 ? "#ffea78" : "#38e8ff");
+            ctx.beginPath(); ctx.arc(wx, wy, sr, 0, Math.PI * 2); ctx.fill();
+            if (wi === 0 || wi === 2) {
+              const arm = 2.6 * sc * tw;
+              ctx.strokeStyle = WHITE;
+              ctx.lineWidth = Math.max(0.8, 0.8 * sc);
+              ctx.beginPath();
+              ctx.moveTo(wx - arm, wy); ctx.lineTo(wx + arm, wy);
+              ctx.moveTo(wx, wy - arm); ctx.lineTo(wx, wy + arm);
+              ctx.stroke();
+            }
+          });
+        }
+        // Animated multi-layered comet tail + streaming sparks
+        const wag = 3.0 * sc * Math.sin(t * 12.0);
+        const tail = [[x - 5 * sc, y + 4 * sc], [x - 2 * sc, y + 14 * sc - wag], [x, y + 22 * sc + wag], [x + 2 * sc, y + 14 * sc - wag], [x + 5 * sc, y + 4 * sc]];
+        const tailCore = [[x - 2 * sc, y + 5 * sc], [x, y + 17 * sc + wag], [x + 2 * sc, y + 5 * sc]];
         ctx.fillStyle = "#5b21b6";
         ctx.beginPath();
         tail.forEach((p, idx) => idx === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]));
         ctx.closePath(); ctx.fill();
         ctx.strokeStyle = "#38e8ff"; ctx.lineWidth = Math.max(1, 1.2 * sc); ctx.stroke();
-        // Twin rotating orbital starlight rings
-        const rings = [[15 * sc, 6 * sc, 2.6, "#38e8ff"], [14 * sc, 5 * sc, -3.1, "#e879f9"]];
+        ctx.fillStyle = "#c0f8ff";
+        ctx.beginPath();
+        tailCore.forEach((p, idx) => idx === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]));
+        ctx.closePath(); ctx.fill();
+        for (let spI = 0; spI < 3; spI++) {
+          const phase = (t * 2.8 + spI * 0.33) % 1.0;
+          const spx = x + Math.sin(t * 9.0 + spI * 2.1) * 3.5 * sc;
+          const spy = y + (12 + phase * 13) * sc;
+          ctx.fillStyle = spI % 2 === 0 ? "#38e8ff" : "#ffea78";
+          ctx.beginPath(); ctx.arc(spx, spy, Math.max(0.8, (1.8 - phase) * sc), 0, Math.PI * 2); ctx.fill();
+        }
+        // Triple rotating orbital starlight rings
+        const rings = [[17 * sc, 6.5 * sc, 2.8, "#38e8ff"], [15.5 * sc, 5.5 * sc, -3.3, "#e879f9"], [13 * sc, 4.5 * sc, 4.1, "#ffe066"]];
         rings.forEach(([rx, ry, spd, col], ri) => {
           ctx.strokeStyle = col;
-          ctx.lineWidth = Math.max(1, 1.3 * sc);
+          ctx.lineWidth = Math.max(1, 1.25 * sc);
           ctx.beginPath();
-          ctx.ellipse(x, y, rx, ry, t * spd + ri * 1.1, 0, Math.PI * 2);
+          ctx.ellipse(x, y, rx, ry, t * spd + ri * 1.05, 0, Math.PI * 2);
           ctx.stroke();
         });
-        // Orbiting star & comet particles
-        for (let i = 0; i < 6; i++) {
-          const ang = t * (2.4 + (i % 3) * 0.9) + i * (Math.PI / 3);
-          const rad = (12 + (i % 2) * 5) * sc;
+        // Orbiting star & comet particle storm
+        for (let i = 0; i < 10; i++) {
+          const ang = t * (2.2 + (i % 4) * 0.85) + i * (Math.PI / 5);
+          const rad = (12 + (i % 3) * 4.5) * sc;
           const px = x + Math.cos(ang) * rad;
           const py = y + Math.sin(ang) * rad;
-          ctx.fillStyle = i % 3 === 0 ? "#38e8ff" : (i % 3 === 1 ? "#e879f9" : "#ffea78");
+          const pcol = i % 3 === 0 ? "#38e8ff" : (i % 3 === 1 ? "#e879f9" : "#ffea78");
+          ctx.fillStyle = pcol;
+          if (i % 5 === 0) {
+            for (let tr = 1; tr <= 3; tr++) {
+              const ta = ang - tr * 0.16;
+              ctx.beginPath();
+              ctx.arc(x + Math.cos(ta) * rad, y + Math.sin(ta) * rad, Math.max(0.7, (1.8 - tr * 0.4) * sc), 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
           ctx.beginPath();
-          ctx.arc(px, py, (i % 2 === 0 ? 2.0 : 1.4) * sc, 0, Math.PI * 2);
+          ctx.arc(px, py, (i % 2 === 0 ? 2.2 : 1.5) * sc, 0, Math.PI * 2);
           ctx.fill();
         }
-        // Celestial 4-point supernova core
-        const star = [
-          [x, y - 11 * sc], [x + 3 * sc, y - 3 * sc],
-          [x + 10 * sc, y], [x + 3 * sc, y + 3 * sc],
-          [x, y + 11 * sc], [x - 3 * sc, y + 3 * sc],
-          [x - 10 * sc, y], [x - 3 * sc, y - 3 * sc]
+        // Radiant 8-point supernova core
+        const diag = 6.5 * sc, dIn = 2.2 * sc;
+        const starDiag = [
+          [x - diag, y - diag], [x, y - dIn], [x + diag, y - diag], [x + dIn, y],
+          [x + diag, y + diag], [x, y + dIn], [x - diag, y + diag], [x - dIn, y]
         ];
-        ctx.fillStyle = "#c084fc";
+        ctx.fillStyle = "#a855f7";
+        ctx.beginPath();
+        starDiag.forEach((p, idx) => idx === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]));
+        ctx.closePath(); ctx.fill();
+        const star = [
+          [x, y - 12 * sc], [x + 3 * sc, y - 3 * sc],
+          [x + 11 * sc, y], [x + 3 * sc, y + 3 * sc],
+          [x, y + 12 * sc], [x - 3 * sc, y + 3 * sc],
+          [x - 11 * sc, y], [x - 3 * sc, y - 3 * sc]
+        ];
+        ctx.fillStyle = "#d8b4fe";
         ctx.beginPath();
         star.forEach((p, idx) => idx === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]));
         ctx.closePath(); ctx.fill();
         ctx.strokeStyle = WHITE; ctx.lineWidth = Math.max(1, 1.3 * sc); ctx.stroke();
         ctx.fillStyle = "#38e8ff";
-        ctx.beginPath(); ctx.arc(x, y, 4 * sc, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(x, y, 4.5 * sc, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = WHITE;
-        ctx.beginPath(); ctx.arc(x, y, 2 * sc, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(x, y, 2.2 * sc, 0, Math.PI * 2); ctx.fill();
         return;
       }
       if (kind === "chicken") {
@@ -2397,11 +2470,20 @@
       if (SKINS[skinIndex].kind !== "cosmos") return;
       for (let i = 0; i < cosmosTrail.length; i++) {
         const [tx, ty, tl] = cosmosTrail[i];
-        const alpha = Math.max(0, Math.min(1, tl / 0.35));
-        ctx.fillStyle = i % 2 === 0 ? `rgba(56, 232, 255, ${alpha * 0.7})` : `rgba(232, 121, 249, ${alpha * 0.7})`;
+        const alpha = Math.max(0, Math.min(1, tl / 0.48));
+        ctx.fillStyle = i % 3 === 0 ? `rgba(56, 232, 255, ${alpha * 0.8})` : (i % 3 === 1 ? `rgba(232, 121, 249, ${alpha * 0.8})` : `rgba(255, 234, 120, ${alpha * 0.8})`);
+        const tr = Math.max(1, 5.0 * alpha);
         ctx.beginPath();
-        ctx.arc(tx, ty, Math.max(1, 4.5 * alpha), 0, Math.PI * 2);
+        ctx.arc(tx, ty, tr, 0, Math.PI * 2);
         ctx.fill();
+        if (i % 3 === 0 && tr >= 2) {
+          ctx.strokeStyle = `rgba(255, 255, 255, ${alpha * 0.9})`;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(tx - tr - 1.5, ty); ctx.lineTo(tx + tr + 1.5, ty);
+          ctx.moveTo(tx, ty - tr - 1.5); ctx.lineTo(tx, ty + tr + 1.5);
+          ctx.stroke();
+        }
       }
     }
 
@@ -2918,8 +3000,8 @@
       if (SKINS[skinIndex].kind === "cosmos") {
         const tx = (state === STATE.PLAY) ? pos[0] : mouseAbs[0];
         const ty = (state === STATE.PLAY) ? pos[1] : mouseAbs[1];
-        cosmosTrail.push([tx, ty, 0.35]);
-        if (cosmosTrail.length > 16) cosmosTrail = cosmosTrail.slice(-16);
+        cosmosTrail.push([tx, ty, 0.48]);
+        if (cosmosTrail.length > 24) cosmosTrail = cosmosTrail.slice(-24);
       } else if (cosmosTrail.length > 0) {
         cosmosTrail = [];
       }
