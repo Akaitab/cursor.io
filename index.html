@@ -2414,8 +2414,8 @@
     function drawCosmosDim(cx, cy) {
       ctx.save();
       const dimGrad = ctx.createRadialGradient(cx, cy, 36, cx, cy, 460);
-      dimGrad.addColorStop(0, "rgba(34, 6, 72, 0.72)");
-      dimGrad.addColorStop(1, "rgba(22, 3, 48, 0.90)");
+      dimGrad.addColorStop(0, "rgba(14, 7, 24, 0.72)");
+      dimGrad.addColorStop(1, "rgba(9, 4, 16, 0.88)");
       ctx.fillStyle = dimGrad;
       ctx.fillRect(0, 0, WIDTH, HEIGHT);
       ctx.restore();
@@ -2458,10 +2458,10 @@
                       mouseAbs[1] >= btn.y && mouseAbs[1] <= btn.y + btn.h;
         let fillCol, borderCol, textCol, subCol;
         if (isCosmos) {
-          fillCol = done ? (hover ? "#166534" : "#122b22") : (hover ? "#4c1d95" : "#210a3b");
-          borderCol = done ? "#4ade80" : (hover ? "#c084fc" : "#7e22ce");
-          textCol = done ? "#dcfce7" : "#f3e8ff";
-          subCol = done ? "#86efac" : "#c4b5fd";
+          fillCol = done ? (hover ? "#166534" : "#0f241d") : (hover ? "#24193d" : "#151022");
+          borderCol = done ? "#4ade80" : (hover ? "#8b5cf6" : "#4c3575");
+          textCol = done ? "#dcfce7" : "#f1f5f9";
+          subCol = done ? "#86efac" : "#a5b4fc";
         } else {
           fillCol = done ? (hover ? GREEN : GREEN_SOFT) : (hover ? BLACK : WHITE);
           borderCol = done ? GREEN : BLACK;
