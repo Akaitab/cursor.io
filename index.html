@@ -2500,16 +2500,18 @@
     }
 
     function drawSkins() {
+      const isCosmos = SKINS[skinIndex].kind === "cosmos";
       ctx.fillStyle = BG;
       ctx.fillRect(0, 0, WIDTH, HEIGHT);
+      if (isCosmos) drawCosmosDim(pos[0], pos[1]);
 
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillStyle = BLACK;
+      ctx.fillStyle = isCosmos ? "#f8fafc" : BLACK;
       ctx.font = "700 50px sans-serif";
       ctx.fillText("Cursor Skins", WIDTH / 2, 76);
 
-      ctx.fillStyle = GREY;
+      ctx.fillStyle = isCosmos ? "#cbd5e1" : GREY;
       ctx.font = "19px sans-serif";
       ctx.fillText("Choose your cursor color, shape, or Invisible challenge mode.", WIDTH / 2, 130);
 
@@ -2519,30 +2521,36 @@
         const selected = c.index === skinIndex && !locked;
         const hover = !locked && mouseAbs[0] >= c.x && mouseAbs[0] <= c.x + c.w &&
                       mouseAbs[1] >= c.y && mouseAbs[1] <= c.y + c.h;
-        const bgCol = locked ? "#eeeae0" : (selected ? "#e8f4ec" : (hover ? "#f8f6f0" : WHITE));
-        const borderCol = locked ? "#aaa59a" : (selected ? GREEN : BLACK);
+        let bgCol, borderCol;
+        if (isCosmos) {
+          bgCol = locked ? "#120e1c" : (selected ? "#0f241d" : (hover ? "#24193d" : "#151022"));
+          borderCol = locked ? "#3f3554" : (selected ? "#4ade80" : (hover ? "#8b5cf6" : "#4c3575"));
+        } else {
+          bgCol = locked ? "#eeeae0" : (selected ? "#e8f4ec" : (hover ? "#f8f6f0" : WHITE));
+          borderCol = locked ? "#aaa59a" : (selected ? GREEN : BLACK);
+        }
         drawRoundRect(c.x, c.y, c.w, c.h, 12, bgCol, borderCol, selected ? 3 : 2);
         const cx = c.x + c.w / 2;
         const cy = c.y + 32;
         if (locked) {
-          ctx.strokeStyle = "#888378";
+          ctx.strokeStyle = isCosmos ? "#64748b" : "#888378";
           ctx.lineWidth = 2;
           ctx.beginPath();
           ctx.arc(cx, cy, 13, 0, Math.PI * 2);
           ctx.stroke();
-          ctx.fillStyle = "#888378";
+          ctx.fillStyle = isCosmos ? "#94a3b8" : "#888378";
           ctx.font = "700 16px sans-serif";
           ctx.fillText("?", cx, cy + 1);
-          ctx.fillStyle = "#78736a";
+          ctx.fillStyle = isCosmos ? "#94a3b8" : "#78736a";
           ctx.font = "700 16px sans-serif";
           ctx.fillText("???", cx, c.y + 64);
-          ctx.fillStyle = "#8c877d";
+          ctx.fillStyle = isCosmos ? "#64748b" : "#8c877d";
           ctx.font = "700 11px sans-serif";
           ctx.fillText(skin.unlockText || "Locked", cx, c.y + 81);
           continue;
         }
         if (skin.kind === "invisible") {
-          ctx.strokeStyle = GREY;
+          ctx.strokeStyle = isCosmos ? "#94a3b8" : GREY;
           ctx.lineWidth = 2;
           ctx.beginPath();
           ctx.arc(cx, cy, 13, 0, Math.PI * 2);
@@ -2558,11 +2566,11 @@
             false, false, false, skin, false
           );
         }
-        ctx.fillStyle = BLACK;
+        ctx.fillStyle = isCosmos ? (selected ? "#dcfce7" : "#f1f5f9") : BLACK;
         ctx.font = "700 16px sans-serif";
         ctx.fillText(skin.name, cx, c.y + 64);
         if (selected) {
-          ctx.fillStyle = GREEN;
+          ctx.fillStyle = isCosmos ? "#4ade80" : GREEN;
           ctx.font = "700 11px sans-serif";
           ctx.fillText("SELECTED", cx, c.y + 81);
         }
@@ -2570,8 +2578,13 @@
 
       const bhover = mouseAbs[0] >= skinsBackRect.x && mouseAbs[0] <= skinsBackRect.x + skinsBackRect.w &&
                      mouseAbs[1] >= skinsBackRect.y && mouseAbs[1] <= skinsBackRect.y + skinsBackRect.h;
-      drawRoundRect(skinsBackRect.x, skinsBackRect.y, skinsBackRect.w, skinsBackRect.h, 12, bhover ? BLACK : WHITE, BLACK, 3);
-      ctx.fillStyle = bhover ? BG : BLACK;
+      if (isCosmos) {
+        drawRoundRect(skinsBackRect.x, skinsBackRect.y, skinsBackRect.w, skinsBackRect.h, 12, bhover ? "#24193d" : "#151022", bhover ? "#8b5cf6" : "#4c3575", 3);
+        ctx.fillStyle = "#f1f5f9";
+      } else {
+        drawRoundRect(skinsBackRect.x, skinsBackRect.y, skinsBackRect.w, skinsBackRect.h, 12, bhover ? BLACK : WHITE, BLACK, 3);
+        ctx.fillStyle = bhover ? BG : BLACK;
+      }
       ctx.font = "700 18px sans-serif";
       ctx.fillText("Back (ESC)", skinsBackRect.x + skinsBackRect.w / 2, skinsBackRect.y + skinsBackRect.h / 2);
 
@@ -3135,25 +3148,26 @@
     }
 
     function drawComplete() {
+      const isCosmos = SKINS[skinIndex].kind === "cosmos";
       const pw = 500, ph = 224;
       const px = WIDTH / 2 - pw / 2;
       const py = 320 - ph / 2;
-      drawRoundRect(px, py + 6, pw, ph, 16, "rgba(0,0,0,0.12)");
-      drawRoundRect(px, py, pw, ph, 16, WHITE, BLACK, 3);
+      drawRoundRect(px, py + 6, pw, ph, 16, isCosmos ? "rgba(0,0,0,0.45)" : "rgba(0,0,0,0.12)");
+      drawRoundRect(px, py, pw, ph, 16, isCosmos ? "#151022" : WHITE, isCosmos ? "#5b3e96" : BLACK, 3);
 
       const last = completedLevels.size >= LEVELS.length;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillStyle = BLACK;
+      ctx.fillStyle = isCosmos ? "#f8fafc" : BLACK;
       ctx.font = "700 30px sans-serif";
       ctx.fillText(last ? "All levels done!" : "Level complete", WIDTH / 2, py + 56);
 
       const totalDisplay = (last && allDoneTime !== null) ? allDoneTime : runTime;
-      ctx.fillStyle = GREEN;
+      ctx.fillStyle = isCosmos ? "#4ade80" : GREEN;
       ctx.font = "19px sans-serif";
       ctx.fillText(`Level time: ${formatTime(levelTime)}   |   Total: ${formatTime(totalDisplay)} (${completedLevels.size}/${LEVELS.length})`, WIDTH / 2, py + 104);
 
-      ctx.fillStyle = GREY;
+      ctx.fillStyle = isCosmos ? "#cbd5e1" : GREY;
       ctx.fillText(last ? "Click or press SPACE to finish" : "Click or press SPACE for the next level", WIDTH / 2, py + 148);
 
       ctx.font = "15px sans-serif";
