@@ -614,6 +614,7 @@
     let cosmosTrail = [];
     let cosmosTrailGapNext = false;
     let cosmosTrailSuppressUntil = 0;
+    let cosmosVx = 0, cosmosVy = 0;
     function allBaseSkinsUnlocked() {
       return SKINS.every(s => s.ultimate || isSkinUnlocked(s));
     }
@@ -1837,19 +1838,65 @@
       if (kind === "cosmos") {
         const sc = scale;
         const t = elapsed;
-        const pulse = 1.0 + 0.16 * Math.sin(t * 7.5);
-        ctx.fillStyle = "rgba(109, 40, 217, 0.24)";
-        ctx.beginPath(); ctx.arc(x, y, 29 * sc * pulse, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "rgba(56, 189, 248, 0.26)";
-        ctx.beginPath(); ctx.arc(x, y, 22 * sc * pulse, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "rgba(192, 38, 211, 0.28)";
-        ctx.beginPath(); ctx.arc(x, y, 15 * sc * pulse, 0, Math.PI * 2); ctx.fill();
+        const pulse = 1.0 + 0.10 * Math.sin(t * 6.0);
 
-        for (let rI = 0; rI < 8; rI++) {
-          const ra = t * 1.2 + rI * (Math.PI / 4);
-          const rlen = (rI % 2 === 0 ? 24 : 16) * sc * (0.9 + 0.15 * Math.sin(t * 6.5 + rI));
-          ctx.strokeStyle = rI % 2 === 0 ? "rgba(0, 245, 255, 0.78)" : "rgba(255, 0, 204, 0.72)";
-          ctx.lineWidth = Math.max(1, 1.6 * sc);
+        // Velocity-driven light smear & orb motion-blur afterimages
+        const mSpd = Math.hypot(cosmosVx, cosmosVy);
+        if (sc === 1 && mSpd > 1.2) {
+          const ux = cosmosVx / mSpd, uy = cosmosVy / mSpd;
+          const blurDist = Math.min(34, mSpd * 1.45);
+          ctx.save();
+          ctx.translate(x - ux * blurDist * 0.45, y - uy * blurDist * 0.45);
+          ctx.rotate(Math.atan2(uy, ux));
+          ctx.scale(1 + blurDist / 26, 1 - Math.min(0.28, blurDist / 110));
+          const wakeGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, 34);
+          wakeGrad.addColorStop(0, "rgba(232, 121, 249, 0.36)");
+          wakeGrad.addColorStop(0.55, "rgba(168, 85, 247, 0.20)");
+          wakeGrad.addColorStop(1, "rgba(126, 34, 206, 0)");
+          ctx.fillStyle = wakeGrad;
+          ctx.beginPath(); ctx.arc(0, 0, 34, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+
+          for (let gI = 3; gI >= 0; gI--) {
+            const frac = (gI + 1) / 4;
+            const gx = x - ux * blurDist * frac;
+            const gy = y - uy * blurDist * frac;
+            const gr = 19.5 * (1 - 0.10 * gI);
+            const ga = 0.24 - 0.045 * gI;
+            ctx.fillStyle = `rgba(232, 121, 249, ${ga * 0.72})`;
+            ctx.beginPath(); ctx.arc(gx, gy, gr, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = `rgba(255, 214, 255, ${ga})`;
+            ctx.lineWidth = 1.2;
+            ctx.beginPath(); ctx.arc(gx, gy, gr, 0, Math.PI * 2); ctx.stroke();
+          }
+
+          const smearGrad = ctx.createLinearGradient(x - ux * blurDist, y - uy * blurDist, x, y);
+          smearGrad.addColorStop(0, "rgba(168, 85, 247, 0)");
+          smearGrad.addColorStop(1, "rgba(255, 235, 255, 0.48)");
+          ctx.strokeStyle = smearGrad;
+          ctx.lineWidth = 6.5;
+          ctx.lineCap = "round";
+          ctx.beginPath(); ctx.moveTo(x - ux * blurDist, y - uy * blurDist); ctx.lineTo(x, y); ctx.stroke();
+        }
+
+        // Luminous purple halo & radiating starburst light rays
+        const haloGrad = ctx.createRadialGradient(x, y, 4 * sc, x, y, 54 * sc * pulse);
+        haloGrad.addColorStop(0, "rgba(232, 121, 249, 0.55)");
+        haloGrad.addColorStop(0.35, "rgba(168, 85, 247, 0.36)");
+        haloGrad.addColorStop(0.7, "rgba(126, 34, 206, 0.14)");
+        haloGrad.addColorStop(1, "rgba(88, 28, 135, 0)");
+        ctx.fillStyle = haloGrad;
+        ctx.beginPath(); ctx.arc(x, y, 54 * sc * pulse, 0, Math.PI * 2); ctx.fill();
+
+        for (let rI = 0; rI < 16; rI++) {
+          const ra = t * 0.45 + rI * (Math.PI / 8);
+          const rlen = (rI % 2 === 0 ? 44 : 29) * sc * (0.88 + 0.16 * Math.sin(t * 5.0 + rI));
+          const rayGrad = ctx.createLinearGradient(x, y, x + Math.cos(ra) * rlen, y + Math.sin(ra) * rlen);
+          rayGrad.addColorStop(0, "rgba(255, 235, 255, 0.65)");
+          rayGrad.addColorStop(0.45, "rgba(216, 110, 255, 0.32)");
+          rayGrad.addColorStop(1, "rgba(147, 51, 234, 0)");
+          ctx.strokeStyle = rayGrad;
+          ctx.lineWidth = Math.max(0.9, (rI % 2 === 0 ? 1.5 : 1.0) * sc);
           ctx.beginPath();
           ctx.moveTo(x, y);
           ctx.lineTo(x + Math.cos(ra) * rlen, y + Math.sin(ra) * rlen);
@@ -2085,6 +2132,27 @@
             }
           }
         });
+
+        // Translucent glowing pink-lavender glass orb encapsulating the core
+        const orbR = 19.5 * sc;
+        const orbGrad = ctx.createRadialGradient(x - 5 * sc, y - 6 * sc, 2 * sc, x, y, orbR);
+        orbGrad.addColorStop(0, "rgba(255, 255, 255, 0.28)");
+        orbGrad.addColorStop(0.55, "rgba(240, 171, 252, 0.16)");
+        orbGrad.addColorStop(0.86, "rgba(217, 70, 239, 0.28)");
+        orbGrad.addColorStop(1, "rgba(255, 220, 255, 0.72)");
+        ctx.fillStyle = orbGrad;
+        ctx.beginPath(); ctx.arc(x, y, orbR, 0, Math.PI * 2); ctx.fill();
+
+        ctx.strokeStyle = "rgba(255, 214, 255, 0.88)";
+        ctx.lineWidth = Math.max(1.1, 1.5 * sc);
+        ctx.beginPath(); ctx.arc(x, y, orbR, 0, Math.PI * 2); ctx.stroke();
+
+        // Subtle glass specular highlight arc
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
+        ctx.lineWidth = Math.max(1.0, 1.4 * sc);
+        ctx.beginPath();
+        ctx.arc(x, y, orbR - 2.2 * sc, -Math.PI * 0.82, -Math.PI * 0.35);
+        ctx.stroke();
         return;
       }
       if (kind === "chicken") {
@@ -2413,9 +2481,11 @@
 
     function drawCosmosDim(cx, cy) {
       ctx.save();
-      const dimGrad = ctx.createRadialGradient(cx, cy, 36, cx, cy, 460);
-      dimGrad.addColorStop(0, "rgba(14, 7, 24, 0.72)");
-      dimGrad.addColorStop(1, "rgba(9, 4, 16, 0.88)");
+      const dimGrad = ctx.createRadialGradient(cx, cy, 18, cx, cy, 480);
+      dimGrad.addColorStop(0, "rgba(176, 62, 255, 0.44)");
+      dimGrad.addColorStop(0.24, "rgba(128, 34, 214, 0.54)");
+      dimGrad.addColorStop(0.55, "rgba(44, 14, 78, 0.80)");
+      dimGrad.addColorStop(1, "rgba(5, 3, 10, 0.90)");
       ctx.fillStyle = dimGrad;
       ctx.fillRect(0, 0, WIDTH, HEIGHT);
       ctx.restore();
@@ -2616,19 +2686,25 @@
       if (cosmosTrail.length >= 2) {
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
-        for (const [col, lw] of [["#0e0426", 7], ["#7c00ff", 4], ["#00f5ff", 2]]) {
-          ctx.strokeStyle = col;
-          ctx.lineWidth = lw;
-          ctx.beginPath();
-          for (let i = 0; i < cosmosTrail.length; i++) {
-            const [tx, ty] = cosmosTrail[i];
-            if (i === 0 || cosmosTrail[i][3]) {
-              ctx.moveTo(tx, ty);
-            } else {
-              ctx.lineTo(tx, ty);
-            }
+        for (let i = 1; i < cosmosTrail.length; i++) {
+          if (cosmosTrail[i][3]) continue;
+          const [x0, y0] = cosmosTrail[i - 1];
+          const [x1, y1, tl] = cosmosTrail[i];
+          const f = Math.max(0, Math.min(1, tl / 0.95));
+          ctx.strokeStyle = `rgba(8, 2, 18, ${0.90 * f})`;
+          ctx.lineWidth = 3.2 + 8.0 * f;
+          ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+
+          ctx.strokeStyle = `rgba(168, 65, 255, ${0.80 * f})`;
+          ctx.lineWidth = 1.6 + 4.8 * f;
+          ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+
+          if (f > 0.25) {
+            const coreA = Math.min(1, (f - 0.25) / 0.75);
+            ctx.strokeStyle = `rgba(255, 235, 255, ${0.95 * coreA})`;
+            ctx.lineWidth = 0.8 + 2.4 * f;
+            ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
           }
-          ctx.stroke();
         }
       }
       for (let i = 0; i < cosmosTrail.length; i++) {
@@ -3190,13 +3266,26 @@
         if (nowMs >= cosmosTrailSuppressUntil) {
           const tx = (state === STATE.PLAY) ? pos[0] : mouseAbs[0];
           const ty = (state === STATE.PLAY) ? pos[1] : mouseAbs[1];
+          if (cosmosTrailGapNext || cosmosTrail.length === 0) {
+            cosmosVx = 0; cosmosVy = 0;
+          } else {
+            const prev = cosmosTrail[cosmosTrail.length - 1];
+            const dx = tx - prev[0], dy = ty - prev[1];
+            cosmosVx = cosmosVx * 0.45 + dx * 0.55;
+            cosmosVy = cosmosVy * 0.45 + dy * 0.55;
+          }
           cosmosTrail.push([tx, ty, 0.95, cosmosTrailGapNext]);
           cosmosTrailGapNext = false;
           if (cosmosTrail.length > 48) cosmosTrail = cosmosTrail.slice(-48);
+        } else {
+          cosmosVx = 0; cosmosVy = 0;
         }
-      } else if (cosmosTrail.length > 0) {
-        cosmosTrail = [];
-        cosmosTrailGapNext = false;
+      } else {
+        cosmosVx = 0; cosmosVy = 0;
+        if (cosmosTrail.length > 0) {
+          cosmosTrail = [];
+          cosmosTrailGapNext = false;
+        }
       }
       cosmosTrail = cosmosTrail.map(([tx, ty, tl, gap]) => [tx, ty, tl - dt, gap]).filter(([, , tl]) => tl > 0);
 
