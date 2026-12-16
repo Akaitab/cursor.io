@@ -598,23 +598,38 @@
       { id: "green_orb", name: "Green Orb", kind: "green_orb", secret: true, unlockText: "Beat Lv 61-70" },
       { id: "gold_key", name: "Gold Key", kind: "gold_key", secret: true, unlockText: "Beat Lv 81-90" },
       { id: "abyss", name: "Abyss", kind: "abyss", secret: true, unlockText: "Die 500 times" },
-      { id: "phoenix", name: "Phoenix", kind: "phoenix", secret: true, unlockText: "Beat 100 levels" }
+      { id: "phoenix", name: "Phoenix", kind: "phoenix", secret: true, unlockText: "Beat 100 levels" },
+      { id: "cosmos", name: "Cosmos", kind: "cosmos", secret: true, ultimate: true, unlockText: "Beat 100 levels 10 more times" }
     ];
     const PHOENIX_UNLOCK_KEY = "cursorio_phoenix_unlocked";
     const UNLOCKED_SKINS_KEY = "cursorio_unlocked_skins";
     const TOTAL_DEATHS_KEY = "cursorio_total_deaths";
+    const ULTIMATE_QUEST_KEY = "cursorio_ultimate_quest";
     let phoenixUnlocked = false;
     let unlockedSkins = new Set();
     let totalDeaths = 0;
+    let ultimateQuestStarted = false;
+    let ultimateCompletions = 0;
+    let ultimateUnlocked = false;
+    let cosmosTrail = [];
+    function allBaseSkinsUnlocked() {
+      return SKINS.every(s => s.ultimate || isSkinUnlocked(s));
+    }
     function isSkinUnlocked(skin) {
       if (!skin.secret) return true;
       if (skin.id === "phoenix") return phoenixUnlocked || unlockedSkins.has("phoenix");
+      if (skin.id === "cosmos") return ultimateUnlocked || unlockedSkins.has("cosmos");
       return unlockedSkins.has(skin.id);
     }
     function saveSkinUnlocks() {
       try {
         localStorage.setItem(UNLOCKED_SKINS_KEY, JSON.stringify(Array.from(unlockedSkins)));
         if (phoenixUnlocked) localStorage.setItem(PHOENIX_UNLOCK_KEY, "1");
+        localStorage.setItem(ULTIMATE_QUEST_KEY, JSON.stringify({
+          started: ultimateQuestStarted,
+          completions: ultimateCompletions,
+          unlocked: ultimateUnlocked
+        }));
       } catch (e) {}
     }
     let skinIndex = 0;
@@ -623,6 +638,13 @@
       const rawUnlocked = JSON.parse(localStorage.getItem(UNLOCKED_SKINS_KEY) || "[]");
       if (Array.isArray(rawUnlocked)) rawUnlocked.forEach(id => unlockedSkins.add(id));
       if (phoenixUnlocked) unlockedSkins.add("phoenix");
+      const rawUlt = JSON.parse(localStorage.getItem(ULTIMATE_QUEST_KEY) || "null");
+      if (rawUlt && typeof rawUlt === "object") {
+        ultimateQuestStarted = Boolean(rawUlt.started);
+        ultimateCompletions = parseInt(rawUlt.completions || "0", 10) || 0;
+        ultimateUnlocked = Boolean(rawUlt.unlocked);
+        if (ultimateUnlocked) unlockedSkins.add("cosmos");
+      }
       totalDeaths = parseInt(localStorage.getItem(TOTAL_DEATHS_KEY) || "0", 10) || 0;
       const savedSkin = localStorage.getItem("cursorio_skin");
       const found = SKINS.findIndex(s => s.id === savedSkin);
@@ -631,14 +653,20 @@
     const skinsBtnRect = { x: WIDTH - 210, y: 36, w: 140, h: 38 };
     const lbBtnRect = { x: 70, y: 36, w: 155, h: 38 };
     const skinsBackRect = { x: WIDTH / 2 - 90, y: HEIGHT - 84, w: 180, h: 44 };
+    const ultimateBtnRect = { x: WIDTH - 210, y: HEIGHT - 84, w: 140, h: 44 };
+    const ultimateCardRect = { x: WIDTH / 2 - 200, y: 175, w: 400, h: 370 };
+    const ultimateBackRect = { x: WIDTH / 2 - 90, y: HEIGHT - 84, w: 180, h: 44 };
     const skinCards = [];
     {
       const sw = 152, sh = 92, sgap = 14, svgap = 10;
       const sleft = Math.floor((WIDTH - (5 * sw + 4 * sgap)) / 2);
       const stop = 166;
+      let gridIdx = 0;
       for (let idx = 0; idx < SKINS.length; idx++) {
-        const sc = idx % 5, sr = Math.floor(idx / 5);
+        if (SKINS[idx].ultimate) continue;
+        const sc = gridIdx % 5, sr = Math.floor(gridIdx / 5);
         skinCards.push({ x: sleft + sc * (sw + sgap), y: stop + sr * (sh + svgap), w: sw, h: sh, index: idx });
+        gridIdx++;
       }
     }
     for (let i = 0; i < LEVELS.length; i++) {
@@ -654,7 +682,7 @@
     }
 
     // Game state
-    const STATE = { MENU: "menu", SKINS: "skins", PLAY: "play", COMPLETE: "complete", WIN: "win" };
+    const STATE = { MENU: "menu", SKINS: "skins", ULTIMATE: "ultimate", PLAY: "play", COMPLETE: "complete", WIN: "win" };
     let state = STATE.MENU;
     let levelIndex = 0;
     let level = null;
@@ -1045,7 +1073,7 @@
       if (completedLevels.size >= LEVELS.length) {
         playTone(660, 0.25, "triangle", 0.1);
         setState(STATE.WIN);
-        if (!runSubmitted) openLeaderboard(true);
+        if (!runSubmitted || !savedPlayerName) openLeaderboard(!savedPlayerName); else openLeaderboard(false);
         return;
       }
       if (levelIndex + 1 < LEVELS.length) {
@@ -1093,9 +1121,19 @@
           if (allDoneTime === null) allDoneTime = runTime;
           phoenixUnlocked = true;
           unlockedSkins.add("phoenix");
+          if (ultimateQuestStarted && !ultimateUnlocked) {
+            ultimateCompletions += 1;
+            if (ultimateCompletions >= 10) {
+              ultimateUnlocked = true;
+              unlockedSkins.add("cosmos");
+            }
+          }
           unlockChanged = true;
         }
         if (unlockChanged) saveSkinUnlocks();
+        if (completedLevels.size === LEVELS.length && allDoneTime !== null && !runSubmitted && savedPlayerName) {
+          submitLeaderboardRun();
+        }
       }
       playTone(520, 0.18, "sine", 0.09);
       setState(STATE.COMPLETE);
@@ -1224,6 +1262,17 @@
           setState(STATE.MENU);
           return;
         }
+        if (allBaseSkinsUnlocked() &&
+            pt[0] >= ultimateBtnRect.x && pt[0] <= ultimateBtnRect.x + ultimateBtnRect.w &&
+            pt[1] >= ultimateBtnRect.y && pt[1] <= ultimateBtnRect.y + ultimateBtnRect.h) {
+          if (!ultimateQuestStarted) {
+            ultimateQuestStarted = true;
+            saveSkinUnlocks();
+          }
+          playTone(720, 0.1, "triangle", 0.07);
+          setState(STATE.ULTIMATE);
+          return;
+        }
         for (const c of skinCards) {
           if (pt[0] >= c.x && pt[0] <= c.x + c.w && pt[1] >= c.y && pt[1] <= c.y + c.h) {
             if (!isSkinUnlocked(SKINS[c.index])) return;
@@ -1232,6 +1281,24 @@
             playTone(620, 0.08, "triangle", 0.06);
             return;
           }
+        }
+      } else if (state === STATE.ULTIMATE) {
+        if (pt[0] >= ultimateBackRect.x && pt[0] <= ultimateBackRect.x + ultimateBackRect.w &&
+            pt[1] >= ultimateBackRect.y && pt[1] <= ultimateBackRect.y + ultimateBackRect.h) {
+          playTone(460, 0.06, "sine", 0.05);
+          setState(STATE.SKINS);
+          return;
+        }
+        if (ultimateUnlocked &&
+            pt[0] >= ultimateCardRect.x && pt[0] <= ultimateCardRect.x + ultimateCardRect.w &&
+            pt[1] >= ultimateCardRect.y && pt[1] <= ultimateCardRect.y + ultimateCardRect.h) {
+          const cIdx = SKINS.findIndex(s => s.id === "cosmos");
+          if (cIdx >= 0) {
+            skinIndex = cIdx;
+            try { localStorage.setItem("cursorio_skin", "cosmos"); } catch (err) {}
+            playTone(780, 0.12, "triangle", 0.08);
+          }
+          return;
         }
       } else if (state === STATE.PLAY) {
         if (document.pointerLockElement !== canvas && !pointerLockBlocked) {
@@ -1339,6 +1406,7 @@
     let lbMode = "api";
     let lbEntries = [];
     let runSubmitted = false;
+    let submitInFlight = false;
     let runToken = "";
     let lastCheckpointRunTime = 0;
     let lastCheckpointDeaths = 0;
@@ -1404,10 +1472,10 @@
     }
 
     function updateSubmitUI() {
-      const canSubmit = completedLevels.size >= LEVELS.length && allDoneTime !== null && !runSubmitted;
-      lbSubmitBox.classList.toggle("show", canSubmit);
-      if (canSubmit) {
-        lbSubmitInfo.textContent = `All ${LEVELS.length} levels complete! Time: ${formatTime(allDoneTime)} | Deaths: ${deaths}`;
+      const needsName = completedLevels.size >= LEVELS.length && allDoneTime !== null && !runSubmitted && !savedPlayerName;
+      lbSubmitBox.classList.toggle("show", needsName);
+      if (needsName) {
+        lbSubmitInfo.textContent = `All ${LEVELS.length} levels complete (${formatTime(allDoneTime)})! Enter your name above once to auto-post.`;
       }
     }
 
@@ -1514,8 +1582,13 @@
       }
 
       const hasRuns = lbEntries.some((e) => e.isMine || (e.playerId && e.playerId === playerId));
+      if (completedLevels.size >= LEVELS.length && allDoneTime !== null && !runSubmitted) {
+        await submitLeaderboardRun();
+        return true;
+      }
+
       if (!hasRuns) {
-        setLbMsg("Player name saved!", "ok");
+        setLbMsg("Player name saved! Future 100-level runs will post automatically.", "ok");
         return true;
       }
 
@@ -1580,19 +1653,18 @@
     }
 
     async function submitLeaderboardRun() {
-      const name = lbNameInput.value.trim().slice(0, 20);
+      if (runSubmitted || submitInFlight) return;
+      const name = (lbNameInput.value.trim() || savedPlayerName).slice(0, 20);
       if (!name) {
-        setLbMsg("Please enter a player name first.", "err");
+        updateSubmitUI();
+        setLbMsg("Enter your name once to post your run automatically.", "err");
         lbNameInput.focus();
         return;
       }
       if (allDoneTime === null || completedLevels.size < LEVELS.length) {
-        setLbMsg("Complete all 100 levels first.", "err");
         return;
       }
-      if (name !== savedPlayerName) {
-        await syncNameChange(name);
-      }
+      submitInFlight = true;
       lbSubmitBtn.disabled = true;
       await checkpointQueue;
       const payload = {
@@ -1604,29 +1676,53 @@
         deaths,
         skin: SKINS[skinIndex].name
       };
+      let improved = true;
       try {
-        if (lbMode === "api") {
-          const res = await fetch("/api/leaderboard", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload)
-          });
+        const res = await fetch("/api/leaderboard", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) {
           const data = await res.json();
-          if (!res.ok) throw new Error(data.error || "Submit failed.");
+          lbMode = "api";
           lbEntries = sortLb(data.entries || []);
+          improved = data.improved !== false;
         } else {
+          const data = await res.json().catch(() => ({}));
+          if (res.status === 503) {
+            throw new Error("LOCAL_FALLBACK");
+          }
+          throw new Error(data.error || "Submit failed.");
+        }
+        runSubmitted = true;
+        setLbMsg(improved ? "Run auto-posted to leaderboard!" : "Run finished — kept your faster personal best!", "ok");
+      } catch (err) {
+        if (err && (err.message === "LOCAL_FALLBACK" || err.name === "TypeError")) {
+          lbMode = "local";
+          const current = loadLocalLb();
+          const prevMine = current.filter((item) => item.playerId === playerId);
+          const others = current.filter((item) => item.playerId !== playerId);
           const entry = {
             ...payload,
             id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
             createdAt: Date.now()
           };
-          lbEntries = saveLocalLb([...loadLocalLb(), entry]);
+          if (prevMine.length > 0) {
+            const bestPrev = sortLb(prevMine)[0];
+            const isBetter = entry.time < bestPrev.time || (entry.time === bestPrev.time && entry.deaths < bestPrev.deaths);
+            improved = isBetter;
+            lbEntries = saveLocalLb([...others, isBetter ? entry : { ...bestPrev, name }]);
+          } else {
+            lbEntries = saveLocalLb([...current, entry]);
+          }
+          runSubmitted = true;
+          setLbMsg(improved ? "Run auto-posted (local mode)!" : "Run finished — kept your faster personal best!", "ok");
+        } else {
+          setLbMsg((err && err.message) || "Could not submit run.", "err");
         }
-        runSubmitted = true;
-        setLbMsg("Run submitted to leaderboard!", "ok");
-      } catch (err) {
-        setLbMsg(err.message || "Could not submit run.", "err");
       } finally {
+        submitInFlight = false;
         lbSubmitBtn.disabled = false;
         renderLeaderboard();
       }
@@ -1710,7 +1806,7 @@
       ctx.restore();
     }
 
-    function drawPointer(x, y, glow, greenGlow = false, flip = false, skin = SKINS[skinIndex], inPlay = true) {
+    function drawPointer(x, y, glow, greenGlow = false, flip = false, skin = SKINS[skinIndex], inPlay = true, scale = 1.0) {
       const kind = skin.kind || "arrow";
       if (kind === "invisible" && inPlay) return;
       const py = y - TIP_DY;
@@ -1731,6 +1827,81 @@
           ctx.arc(x, haloY, rad * beat, 0, Math.PI * 2);
           ctx.fill();
         }
+      }
+      if (kind === "cosmos") {
+        const sc = scale;
+        const t = elapsed;
+        const pulse = 1.0 + 0.14 * Math.sin(t * 7.5);
+        ctx.fillStyle = "rgba(56, 18, 128, 0.22)";
+        ctx.beginPath(); ctx.arc(x, y, 24 * sc * pulse, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "rgba(56, 232, 255, 0.28)";
+        ctx.beginPath(); ctx.arc(x, y, 17 * sc * pulse, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "rgba(232, 121, 249, 0.35)";
+        ctx.beginPath(); ctx.arc(x, y, 11 * sc * pulse, 0, Math.PI * 2); ctx.fill();
+        // Swept cosmic nebula wings
+        const wl = [[x, y + 1 * sc], [x - 19 * sc, y - 9 * sc], [x - 13 * sc, y + 2 * sc], [x - 17 * sc, y + 9 * sc], [x - 4 * sc, y + 5 * sc]];
+        const wr = [[x, y + 1 * sc], [x + 19 * sc, y - 9 * sc], [x + 13 * sc, y + 2 * sc], [x + 17 * sc, y + 9 * sc], [x + 4 * sc, y + 5 * sc]];
+        for (const wing of [wl, wr]) {
+          ctx.fillStyle = "#2e1070";
+          ctx.beginPath();
+          wing.forEach((p, idx) => idx === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]));
+          ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = "#38e8ff"; ctx.lineWidth = Math.max(1, 1.4 * sc); ctx.stroke();
+        }
+        // Inner violet starlight feathers
+        const il = [[x - 2 * sc, y + 1 * sc], [x - 13 * sc, y - 6 * sc], [x - 9 * sc, y + 2 * sc], [x - 4 * sc, y + 4 * sc]];
+        const ir = [[x + 2 * sc, y + 1 * sc], [x + 13 * sc, y - 6 * sc], [x + 9 * sc, y + 2 * sc], [x + 4 * sc, y + 4 * sc]];
+        ctx.fillStyle = "#a855f7";
+        for (const feather of [il, ir]) {
+          ctx.beginPath();
+          feather.forEach((p, idx) => idx === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]));
+          ctx.closePath(); ctx.fill();
+        }
+        // Animated comet tail
+        const wag = 2.5 * sc * Math.sin(t * 12.0);
+        const tail = [[x - 5 * sc, y + 4 * sc], [x - 2 * sc, y + 13 * sc - wag], [x, y + 19 * sc + wag], [x + 2 * sc, y + 13 * sc - wag], [x + 5 * sc, y + 4 * sc]];
+        ctx.fillStyle = "#5b21b6";
+        ctx.beginPath();
+        tail.forEach((p, idx) => idx === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]));
+        ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = "#38e8ff"; ctx.lineWidth = Math.max(1, 1.2 * sc); ctx.stroke();
+        // Twin rotating orbital starlight rings
+        const rings = [[15 * sc, 6 * sc, 2.6, "#38e8ff"], [14 * sc, 5 * sc, -3.1, "#e879f9"]];
+        rings.forEach(([rx, ry, spd, col], ri) => {
+          ctx.strokeStyle = col;
+          ctx.lineWidth = Math.max(1, 1.3 * sc);
+          ctx.beginPath();
+          ctx.ellipse(x, y, rx, ry, t * spd + ri * 1.1, 0, Math.PI * 2);
+          ctx.stroke();
+        });
+        // Orbiting star & comet particles
+        for (let i = 0; i < 6; i++) {
+          const ang = t * (2.4 + (i % 3) * 0.9) + i * (Math.PI / 3);
+          const rad = (12 + (i % 2) * 5) * sc;
+          const px = x + Math.cos(ang) * rad;
+          const py = y + Math.sin(ang) * rad;
+          ctx.fillStyle = i % 3 === 0 ? "#38e8ff" : (i % 3 === 1 ? "#e879f9" : "#ffea78");
+          ctx.beginPath();
+          ctx.arc(px, py, (i % 2 === 0 ? 2.0 : 1.4) * sc, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Celestial 4-point supernova core
+        const star = [
+          [x, y - 11 * sc], [x + 3 * sc, y - 3 * sc],
+          [x + 10 * sc, y], [x + 3 * sc, y + 3 * sc],
+          [x, y + 11 * sc], [x - 3 * sc, y + 3 * sc],
+          [x - 10 * sc, y], [x - 3 * sc, y - 3 * sc]
+        ];
+        ctx.fillStyle = "#c084fc";
+        ctx.beginPath();
+        star.forEach((p, idx) => idx === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]));
+        ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = WHITE; ctx.lineWidth = Math.max(1, 1.3 * sc); ctx.stroke();
+        ctx.fillStyle = "#38e8ff";
+        ctx.beginPath(); ctx.arc(x, y, 4 * sc, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = WHITE;
+        ctx.beginPath(); ctx.arc(x, y, 2 * sc, 0, Math.PI * 2); ctx.fill();
+        return;
       }
       if (kind === "chicken") {
         ctx.fillStyle = "#969187";
@@ -2120,6 +2291,7 @@
       ctx.textBaseline = "middle";
       ctx.fillText(`Skins: ${SKINS[skinIndex].name}`, skinsBtnRect.x + skinsBtnRect.w / 2, skinsBtnRect.y + skinsBtnRect.h / 2);
 
+      drawCosmosTrail();
       drawPointer(pos[0], pos[1], false, false, false, SKINS[skinIndex], false);
     }
 
@@ -2199,6 +2371,119 @@
       ctx.font = "700 18px sans-serif";
       ctx.fillText("Back (ESC)", skinsBackRect.x + skinsBackRect.w / 2, skinsBackRect.y + skinsBackRect.h / 2);
 
+      if (allBaseSkinsUnlocked()) {
+        const uhover = mouseAbs[0] >= ultimateBtnRect.x && mouseAbs[0] <= ultimateBtnRect.x + ultimateBtnRect.w &&
+                       mouseAbs[1] >= ultimateBtnRect.y && mouseAbs[1] <= ultimateBtnRect.y + ultimateBtnRect.h;
+        const glowPulse = 2 + 2 * Math.sin(elapsed * 6.0);
+        drawRoundRect(
+          ultimateBtnRect.x - glowPulse / 2, ultimateBtnRect.y - glowPulse / 2,
+          ultimateBtnRect.w + glowPulse, ultimateBtnRect.h + glowPulse,
+          14, "rgba(168, 85, 247, 0.35)", null, 0
+        );
+        drawRoundRect(
+          ultimateBtnRect.x, ultimateBtnRect.y, ultimateBtnRect.w, ultimateBtnRect.h,
+          12, uhover ? "#401878" : "#241048", "#38e8ff", 3
+        );
+        ctx.fillStyle = "#ffe060";
+        ctx.font = "700 20px sans-serif";
+        ctx.fillText("??????", ultimateBtnRect.x + ultimateBtnRect.w / 2, ultimateBtnRect.y + ultimateBtnRect.h / 2);
+      }
+
+      drawCosmosTrail();
+      drawPointer(pos[0], pos[1], false, false, false, SKINS[skinIndex], false);
+    }
+
+    function drawCosmosTrail() {
+      if (SKINS[skinIndex].kind !== "cosmos") return;
+      for (let i = 0; i < cosmosTrail.length; i++) {
+        const [tx, ty, tl] = cosmosTrail[i];
+        const alpha = Math.max(0, Math.min(1, tl / 0.35));
+        ctx.fillStyle = i % 2 === 0 ? `rgba(56, 232, 255, ${alpha * 0.7})` : `rgba(232, 121, 249, ${alpha * 0.7})`;
+        ctx.beginPath();
+        ctx.arc(tx, ty, Math.max(1, 4.5 * alpha), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function drawUltimate() {
+      ctx.fillStyle = "#0e0a1c";
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+      for (let i = 0; i < 32; i++) {
+        const sx = (i * 173 + 47) % WIDTH;
+        const sy = (i * 97 + 31) % HEIGHT;
+        const tw = 1 + (Math.sin(elapsed * 3.0 + i) > 0.3 ? 1 : 0);
+        ctx.fillStyle = "rgba(140, 180, 255, 0.85)";
+        ctx.beginPath();
+        ctx.arc(sx, sy, tw, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#ffe060";
+      ctx.font = "700 50px sans-serif";
+      ctx.fillText("Ultimate Skin", WIDTH / 2, 74);
+
+      ctx.fillStyle = "#38e8ff";
+      ctx.font = "19px sans-serif";
+      ctx.fillText(
+        ultimateUnlocked ? "Awaken the Cosmos" : "Complete all 100 levels 10 more times",
+        WIDTH / 2, 124
+      );
+
+      const card = ultimateCardRect;
+      const hover = mouseAbs[0] >= card.x && mouseAbs[0] <= card.x + card.w &&
+                    mouseAbs[1] >= card.y && mouseAbs[1] <= card.y + card.h;
+      const equipped = SKINS[skinIndex].id === "cosmos";
+      const borderCol = equipped ? GREEN : (hover && ultimateUnlocked ? "#38e8ff" : "#a855f7");
+      drawRoundRect(card.x, card.y, card.w, card.h, 18, "#1a1234", borderCol, 4);
+
+      const cx = card.x + card.w / 2;
+      const cy = card.y + 135;
+      if (ultimateUnlocked) {
+        const cosmosSkin = SKINS.find(s => s.id === "cosmos");
+        drawPointer(cx, cy, false, false, false, cosmosSkin, false, 3.2);
+        ctx.fillStyle = "#ffe060";
+        ctx.font = "700 28px sans-serif";
+        ctx.fillText("Cosmos", cx, card.y + 265);
+        ctx.fillStyle = equipped ? GREEN : "#38e8ff";
+        ctx.font = "700 18px sans-serif";
+        ctx.fillText(equipped ? "EQUIPPED" : "Click card to equip", cx, card.y + 312);
+      } else {
+        const pulse = 6 * Math.sin(elapsed * 5.0);
+        ctx.fillStyle = "#2a1858";
+        ctx.beginPath(); ctx.arc(cx, cy, 68 + pulse, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#a855f7"; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(cx, cy, 68 + pulse, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = "#ffe060";
+        ctx.font = "700 46px sans-serif";
+        ctx.fillText("???", cx, cy + 2);
+        const prog = Math.min(10, ultimateCompletions);
+        ctx.fillStyle = WHITE;
+        ctx.font = "700 26px sans-serif";
+        ctx.fillText(`??? (${prog}/10)`, cx, card.y + 255);
+        const barX = card.x + 44, barY = card.y + 298, barW = card.w - 88, barH = 18;
+        drawRoundRect(barX, barY, barW, barH, 9, "#0e0a1c", "#a855f7", 2);
+        if (prog > 0) {
+          drawRoundRect(barX, barY, Math.max(8, barW * (prog / 10)), barH, 9, "#38e8ff", null, 0);
+        }
+        ctx.fillStyle = "#b4afd2";
+        ctx.font = "14px sans-serif";
+        ctx.fillText("Counting 100-level clears from now", cx, card.y + 336);
+      }
+
+      const bhover = mouseAbs[0] >= ultimateBackRect.x && mouseAbs[0] <= ultimateBackRect.x + ultimateBackRect.w &&
+                     mouseAbs[1] >= ultimateBackRect.y && mouseAbs[1] <= ultimateBackRect.y + ultimateBackRect.h;
+      drawRoundRect(
+        ultimateBackRect.x, ultimateBackRect.y, ultimateBackRect.w, ultimateBackRect.h,
+        12, bhover ? "#38e8ff" : "#1c1438", "#38e8ff", 3
+      );
+      ctx.fillStyle = bhover ? BLACK : WHITE;
+      ctx.font = "700 18px sans-serif";
+      ctx.fillText("Back", ultimateBackRect.x + ultimateBackRect.w / 2, ultimateBackRect.y + ultimateBackRect.h / 2);
+
+      drawCosmosTrail();
       drawPointer(pos[0], pos[1], false, false, false, SKINS[skinIndex], false);
     }
 
@@ -2521,6 +2806,7 @@
       }
 
       const inMirror = mirrorOn && pos[0] > mirrorAxis;
+      drawCosmosTrail();
       drawPointer(pos[0], pos[1], holding, shield, inMirror);
 
       // HUD
@@ -2629,6 +2915,15 @@
       for (const b of buttons) {
         if (b.pulse > 0) b.pulse = Math.max(0, b.pulse - dt);
       }
+      if (SKINS[skinIndex].kind === "cosmos") {
+        const tx = (state === STATE.PLAY) ? pos[0] : mouseAbs[0];
+        const ty = (state === STATE.PLAY) ? pos[1] : mouseAbs[1];
+        cosmosTrail.push([tx, ty, 0.35]);
+        if (cosmosTrail.length > 16) cosmosTrail = cosmosTrail.slice(-16);
+      } else if (cosmosTrail.length > 0) {
+        cosmosTrail = [];
+      }
+      cosmosTrail = cosmosTrail.map(([tx, ty, tl]) => [tx, ty, tl - dt]).filter(([, , tl]) => tl > 0);
 
       if (state === STATE.MENU || state === STATE.WIN) {
         pos = [mouseAbs[0], mouseAbs[1]];
@@ -2636,6 +2931,9 @@
       } else if (state === STATE.SKINS) {
         pos = [mouseAbs[0], mouseAbs[1]];
         drawSkins();
+      } else if (state === STATE.ULTIMATE) {
+        pos = [mouseAbs[0], mouseAbs[1]];
+        drawUltimate();
       } else if (state === STATE.PLAY) {
         const unlocked = !pointerLockBlocked && document.pointerLockElement !== canvas;
         if (!unlocked && !isCompleted()) {
