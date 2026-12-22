@@ -1,0 +1,14 @@
+{
+  "name": "game-room",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Multiplayer game room foundation: rooms, owner controls, reconnect tokens, and chat. Static PWA frontend plus a dependency-free Node WebSocket host.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server/server.js",
+    "test": "node --test"
+  }
+}

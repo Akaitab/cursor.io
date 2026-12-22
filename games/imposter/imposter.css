@@ -1,0 +1,327 @@
+/* Imposter (Word Imposter) styles. Pure CSS, mobile-first, no external assets. */
+
+.uc-root {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  min-height: calc(100dvh - 110px);
+  padding: 16px;
+  border-radius: 22px;
+  background: radial-gradient(circle at 18% 0%, #1e1b4b 0%, #111827 58%, #0b0f19 100%);
+  color: #f8fafc;
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.35);
+}
+
+.uc-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.uc-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.uc-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.uc-badge--phase {
+  background: rgba(220, 38, 38, 0.25);
+  border-color: rgba(248, 113, 113, 0.5);
+  color: #fecaca;
+}
+
+.uc-badge--cat {
+  background: rgba(245, 196, 81, 0.18);
+  border-color: rgba(245, 196, 81, 0.45);
+  color: #fde68a;
+}
+
+.uc-notice {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(245, 196, 81, 0.16);
+  border: 1px solid rgba(245, 196, 81, 0.45);
+  color: #fef3c7;
+  font-weight: 700;
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+/* Secret Word Card */
+
+.uc-word-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 20px 16px;
+  border-radius: 20px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.03) 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  text-align: center;
+}
+
+.uc-word-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #94a3b8;
+}
+
+.uc-word-value {
+  font-size: clamp(1.8rem, 6vw, 2.6rem);
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  color: #fde68a;
+  text-shadow: 0 4px 18px rgba(245, 158, 11, 0.3);
+  transition: filter 0.18s ease;
+}
+
+.uc-word-value.is-hidden {
+  filter: blur(12px);
+  user-select: none;
+}
+
+.uc-word-hint {
+  font-size: 0.8rem;
+  color: #cbd5e1;
+}
+
+/* Stage Panel */
+
+.uc-panel {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 20px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.uc-panel h3 {
+  margin: 0;
+  font-size: 1.2rem;
+  text-align: center;
+}
+
+.uc-sub {
+  margin: 0;
+  font-size: 0.88rem;
+  color: #cbd5e1;
+  text-align: center;
+  max-width: 480px;
+}
+
+/* Voting Grid */
+
+.uc-vote-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+  width: 100%;
+  max-width: 680px;
+}
+
+.uc-vote-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 10px;
+  border-radius: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f8fafc;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+
+.uc-vote-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: #f87171;
+  background: rgba(239, 68, 68, 0.16);
+}
+
+.uc-vote-btn.is-voted {
+  border-color: #ef4444;
+  background: rgba(220, 38, 38, 0.34);
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.3);
+}
+
+.uc-vote-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.uc-vote-name {
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+
+.uc-vote-meta {
+  font-size: 0.74rem;
+  color: #cbd5e1;
+}
+
+/* Rock-Paper-Scissors Duel */
+
+.uc-rps-versus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  font-size: 1.15rem;
+  font-weight: 900;
+  color: #fde68a;
+}
+
+.uc-rps-choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+.uc-rps-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 96px;
+  padding: 14px 18px;
+  border-radius: 16px;
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+
+.uc-rps-btn:hover:not(:disabled) {
+  transform: translateY(-3px) scale(1.04);
+  border-color: #f5c451;
+}
+
+.uc-rps-btn.is-picked {
+  background: #4338ca;
+  border-color: #a5b4fc;
+}
+
+.uc-rps-emoji {
+  font-size: 2rem;
+  line-height: 1;
+}
+
+/* Last Guess Form */
+
+.uc-guess-form {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 420px;
+}
+
+.uc-guess-input {
+  flex: 1 1 180px;
+  min-width: 0;
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.96);
+  color: #0f172a;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+/* Results Card */
+
+.uc-result-box {
+  width: min(100%, 460px);
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.95rem;
+}
+
+.uc-result-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.uc-winner-banner {
+  padding: 8px 20px;
+  border-radius: 999px;
+  font-size: 1.12rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  text-align: center;
+}
+
+.uc-winner-banner--win {
+  background: #16a34a;
+  color: #ffffff;
+}
+
+.uc-winner-banner--lose {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.uc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.uc-btn {
+  padding: 10px 20px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  font-size: 0.92rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.uc-btn--primary {
+  background: #f59e0b;
+  color: #1c1917;
+}
+
+.uc-btn--danger {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.uc-btn--ghost {
+  background: rgba(255, 255, 255, 0.12);
+  color: #f8fafc;
+  border-color: rgba(255, 255, 255, 0.25);
+}

@@ -1,0 +1,9 @@
+# Static Vercel deployment only needs the frontend and shared browser modules.
+server
+tests
+scripts
+screenshots
+package.json
+package-lock.json
+README.md
+.vercelignore

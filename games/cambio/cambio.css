@@ -1,0 +1,379 @@
+/* Cambio (Cabo) round sapphire-felt table styles. Zero external dependencies. */
+
+.cb-root {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 22px;
+  background: linear-gradient(160deg, #1e1b4b 0%, #0f172a 100%);
+  color: #f8fafc;
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.45);
+}
+
+.cb-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.cb-pill {
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 0.84rem;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.cb-pill--cambio {
+  background: #ef4444;
+  color: #fff;
+}
+
+.cb-status {
+  text-align: center;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #fef08a;
+  min-height: 1.3em;
+}
+
+.cb-actions {
+  position: relative;
+  z-index: 12;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.cb-btn {
+  padding: 9px 16px;
+  border-radius: 10px;
+  border: 0;
+  font-weight: 800;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.cb-btn--primary {
+  background: #fef08a;
+  color: #0f172a;
+}
+
+.cb-btn--danger {
+  background: #ef4444;
+  color: #ffffff;
+}
+
+.cb-btn--ghost {
+  background: rgba(255, 255, 255, 0.16);
+  color: #f8fafc;
+}
+
+/* Round table distinct from Bluff's green felt: warm walnut/brass rim + royal sapphire felt */
+.cb-table-wrap {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  padding: 46px 12px 52px;
+}
+
+.cb-table {
+  position: relative;
+  width: min(780px, 100%);
+  aspect-ratio: 4 / 3;
+  min-height: 500px;
+  border-radius: 50%;
+  background: radial-gradient(circle at center, #1e40af 0%, #1e3a8a 60%, #172554 100%);
+  border: 14px solid #78350f;
+  box-shadow:
+    inset 0 0 0 3px rgba(250, 204, 21, 0.55),
+    inset 0 18px 45px rgba(0, 0, 0, 0.45),
+    0 20px 50px rgba(0, 0, 0, 0.55);
+}
+
+.cb-center {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  z-index: 4;
+}
+
+.cb-pile-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.cb-pile-label {
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #dbeafe;
+}
+
+/* Scattered played cards pile */
+.cb-played-pile {
+  position: relative;
+  width: 104px;
+  height: 112px;
+}
+
+.cb-played-card {
+  position: absolute !important;
+  left: 50%;
+  top: 50%;
+  transform: translate(calc(-50% + var(--cb-dx, 0px)), calc(-50% + var(--cb-dy, 0px))) rotate(var(--cb-deg, 0deg));
+}
+
+.cb-card {
+  width: 56px;
+  height: 78px;
+  border-radius: 9px;
+  border: 2px solid rgba(255, 255, 255, 0.75);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-weight: 900;
+  font-size: 1rem;
+  background: #ffffff;
+  color: #0f172a;
+  cursor: pointer;
+  user-select: none;
+  padding: 2px;
+  overflow: hidden;
+  position: relative;
+  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.35);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.cb-card:hover:not(:disabled) {
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.45);
+}
+
+.cb-card:disabled {
+  cursor: default;
+}
+
+.cb-card--red {
+  color: #dc2626;
+}
+
+.cb-card--back {
+  background: repeating-linear-gradient(
+    45deg,
+    #991b1b,
+    #991b1b 6px,
+    #7f1d1d 6px,
+    #7f1d1d 12px
+  );
+  color: #fef3c7;
+  border-color: #fde68a;
+}
+
+.cb-card--face {
+  padding: 0;
+}
+
+.cb-card-art {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.cb-card-corner {
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  font-size: 0.65rem;
+  font-weight: 900;
+  background: rgba(255, 255, 255, 0.88);
+  padding: 0 3px;
+  border-radius: 4px;
+  line-height: 1.2;
+}
+
+.cb-card-main {
+  font-size: 1.15rem;
+}
+
+.cb-card-val {
+  font-size: 0.58rem;
+  font-weight: 800;
+  color: #475569;
+  margin-top: 2px;
+}
+
+.cb-card-val--face {
+  position: absolute;
+  bottom: 2px;
+  right: 3px;
+  background: rgba(15, 23, 42, 0.82);
+  color: #fef08a;
+  padding: 0 4px;
+  border-radius: 4px;
+  margin: 0;
+}
+
+.cb-card--selected {
+  outline: 3px solid #fef08a;
+}
+
+.cb-card--peek {
+  outline: 3px solid #38bdf8;
+}
+
+@keyframes cb-card-slide {
+  from {
+    opacity: 0.35;
+    transform: translate(calc(-50% + var(--cb-dx, 0px)), calc(-50% + var(--cb-dy, 0px) - 38px)) rotate(calc(var(--cb-deg, 0deg) - 18deg)) scale(1.1);
+  }
+  to {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--cb-dx, 0px)), calc(-50% + var(--cb-dy, 0px))) rotate(var(--cb-deg, 0deg)) scale(1);
+  }
+}
+
+.cb-card--slide-in {
+  animation: cb-card-slide 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cb-seats {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.cb-seat {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.28);
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  pointer-events: auto;
+  z-index: 6;
+}
+
+.cb-seat.is-turn {
+  border-color: #fef08a;
+  box-shadow: 0 0 18px rgba(254, 240, 138, 0.45);
+}
+
+.cb-seat.is-me {
+  background: rgba(15, 23, 42, 0.36);
+}
+
+.cb-seat-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 800;
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+.cb-hand-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 56px);
+  gap: 5px;
+  justify-content: center;
+}
+
+.cb-rules-chip {
+  font-size: 0.74rem;
+  color: #cbd5e1;
+  text-align: center;
+  line-height: 1.4;
+}
+
+.cb-rank-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 260px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(254, 240, 138, 0.45);
+}
+
+.cb-rank-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 0.86rem;
+}
+
+.cb-rank-row.is-rank-1 {
+  background: rgba(250, 204, 21, 0.25);
+  border: 1px solid rgba(250, 204, 21, 0.65);
+}
+
+@media (max-width: 720px) {
+  .cb-table {
+    aspect-ratio: auto;
+    min-height: 540px;
+    border-radius: 36px;
+    border-width: 9px;
+  }
+  .cb-card {
+    width: 46px;
+    height: 64px;
+  }
+  .cb-hand-grid {
+    grid-template-columns: repeat(2, 46px);
+  }
+}
+
+/* Classic playing card pip layouts for A and 2–10 */
+.cb-card--pip {
+  padding: 0;
+}
+
+.cb-pip-grid {
+  width: 100%;
+  height: 100%;
+  padding: 13px 6px 6px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(5, 1fr);
+  align-items: center;
+  justify-items: center;
+}
+
+.cb-pip {
+  font-size: 0.68rem;
+  line-height: 1;
+  display: inline-block;
+}
+
+.cb-pip.is-flipped {
+  transform: rotate(180deg);
+}
+
+.cb-pip-grid.is-ace .cb-pip {
+  font-size: 1.8rem;
+}
